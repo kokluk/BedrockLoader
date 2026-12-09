@@ -166,7 +166,7 @@ internal static class CurseForgeApi
         return await ReadBounded(response, 2 * 1024 * 1024, cancel);
     }
 
-    public static async Task DownloadAsync(HttpClient http, CurseFile file, string destination, CancellationToken cancel)
+    public static async Task DownloadAsync(HttpClient http, CurseFile file, string destination, CancellationToken cancel, bool validateBedrockPack = true)
     {
         bool created = false;
         try
@@ -186,9 +186,10 @@ internal static class CurseForgeApi
                 }
                 if (total != file.Size || !CryptographicOperations.FixedTimeEquals(hash.GetHashAndReset(), Convert.FromHexString(file.Sha1))) throw new InvalidDataException("Pack verification failed.");
             }
-            ValidateArchive(destination);
+            if (validateBedrockPack)
+                ValidateArchive(destination);
         }
-        catch { if (created) { try { File.Delete(destination); } catch { } } throw; }
+        catch { if (created) { try { File.Delete(destination); } catch { } throw; }
     }
 
     public static void ValidateArchive(string path)
@@ -209,14 +210,17 @@ internal static class CurseForgeApi
                 if (entry.Name.Equals("manifest.json", StringComparison.OrdinalIgnoreCase))
                 {
                     if (entry.Length > 1024 * 1024) throw new InvalidDataException("Pack manifest exceeds the limit.");
-                    using var manifest = entry.Open(); using var json = JsonDocument.Parse(manifest);
+                    using var manifest = entry.Open();
+                    using var json = JsonDocument.Parse(manifest);
                     var modules = json.RootElement.GetProperty("modules");
-                    if (modules.GetArrayLength() == 0 || modules.EnumerateArray().Any(m => Text(m, "type") is not ("resources" or "data" or "script"))) throw new InvalidDataException("Only resource and behavior packs are supported.");
+                    if (modules.GetArrayLength() == 0 || modules.EnumerateArray().Any(m => Text(m, "type") is not ("resources" or "data" or "script")))
+                        throw new InvalidDataException("Only resource and behavior packs are supported.");
                     pack = true;
                 }
                 else if (entry.Name.EndsWith(".mcpack", StringComparison.OrdinalIgnoreCase) || entry.Name.EndsWith(".mcaddon", StringComparison.OrdinalIgnoreCase))
                 {
-                    using var nested = new MemoryStream(); using var source = entry.Open();
+                    using var nested = new MemoryStream();
+                    using var source = entry.Open();
                     var buffer = new byte[81920]; int read;
                     while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
                     {
