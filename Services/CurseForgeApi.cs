@@ -189,7 +189,15 @@ internal static class CurseForgeApi
             if (validateBedrockPack)
                 ValidateArchive(destination);
         }
-        catch { if (created) { try { File.Delete(destination); } catch { } throw; }
+                catch
+        {
+            if (created)
+            {
+                try { File.Delete(destination); } catch { }
+            }
+
+            throw;
+        }
     }
 
     public static void ValidateArchive(string path)
