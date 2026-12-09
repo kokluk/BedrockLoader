@@ -117,139 +117,345 @@ public sealed partial class MainForm : Form
 
     Action? localizeShell;
 
-    void BuildShell()
+        void BuildShell()
     {
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(2, 0, 2, 0), ColumnCount = 1, RowCount = 3, Tag = "shell" };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, LauncherAppearance.IsFluent ? 62 : 74));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         Controls.Add(root);
+
         var header = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, Tag = "shell" };
         topHeader = header;
-        void Drag(object? sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); } }
+        void Drag(object? sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                ReleaseCapture();
+                SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero);
+            }
+        }
+
         header.MouseDown += Drag;
-        header.Paint += (_, e) => { using var pen = new Pen(lightMode ? Color.FromArgb(206, 216, 225) : Color.FromArgb(35, 49, 65)); e.Graphics.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1); };
-        var logo = new SymbolButton { Symbol = "update", Width = 40, Height = 40, CornerRadius = 20, Location = new Point(0, 11), Tag = "icon", ShowUpdateBadge = ReleaseUpdates.ShouldNotify(availableRelease) };
+        header.Paint += (_, e) =>
+        {
+            using var pen = new Pen(lightMode ? Color.FromArgb(206, 216, 225) : Color.FromArgb(35, 49, 65));
+            e.Graphics.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1);
+        };
+
+        var logo = new SymbolButton
+        {
+            Symbol = "update",
+            Width = 40,
+            Height = 40,
+            CornerRadius = 20,
+            Location = new Point(0, 11),
+            Tag = "icon",
+            ShowUpdateBadge = ReleaseUpdates.ShouldNotify(availableRelease)
+        };
         updateLauncher = logo;
         logo.Click += (_, _) => { logo.Spin(); ShowPage("Updates"); };
         logo.AccessibleName = T("Updates", "Güncellemeler");
         header.Controls.Add(logo);
-        var brand = new Label { Text = "BedrockLoader", Font = LauncherFont.Create(12, FontStyle.Bold), AutoSize = true, Location = new Point(48, 11) };
-        var version = new Label { Text = DisplayVersion, Font = LauncherFont.Create(9, FontStyle.Bold), AutoSize = true, Location = new Point(49, 37) };
-        brand.MouseDown += Drag; version.MouseDown += Drag;
-        header.Controls.Add(brand); header.Controls.Add(version);
-        var settingsButton = new SymbolButton { Symbol = "sliders", Text = T("Settings", "Ayarlar"), Width = 106, Height = 36, Tag = "icon", AccessibleName = T("Settings", "Ayarlar") };
+
+        var brand = new Label
+        {
+            Text = "BedrockLoader",
+            Font = LauncherFont.Create(12, FontStyle.Bold),
+            AutoSize = true,
+            Location = new Point(48, 11)
+        };
+        var version = new Label
+        {
+            Text = DisplayVersion,
+            Font = LauncherFont.Create(9, FontStyle.Bold),
+            AutoSize = true,
+            Location = new Point(49, 37)
+        };
+        brand.MouseDown += Drag;
+        version.MouseDown += Drag;
+        header.Controls.Add(brand);
+        header.Controls.Add(version);
+
+        var settingsButton = new SymbolButton
+        {
+            Symbol = "sliders",
+            Text = T("Settings", "Ayarlar"),
+            Width = 106,
+            Height = 36,
+            Tag = "icon",
+            AccessibleName = T("Settings", "Ayarlar")
+        };
         settingsButton.Click += (_, _) => ShowPage("Settings");
-        var tips = new ToolTip(); tips.SetToolTip(settingsButton, T("Settings", "Ayarlar"));
-        var traffic = new FlowLayoutPanel { Width = 108, Height = 36, Padding = new Padding(0, 3, 0, 0), FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Tag = "traffic", Margin = Padding.Empty };
+
+        var tips = new ToolTip();
+        tips.SetToolTip(settingsButton, T("Settings", "Ayarlar"));
+
+        var traffic = new FlowLayoutPanel
+        {
+            Width = 108,
+            Height = 36,
+            Padding = new Padding(0, 3, 0, 0),
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Tag = "traffic",
+            Margin = Padding.Empty
+        };
+
         void Traffic(string englishTip, string turkishTip, string symbol, Action action)
         {
-            var button = new SymbolButton { Symbol = symbol, Width = 30, Height = 30, CornerRadius = 12, Margin = new Padding(3, 0, 3, 0), Cursor = Cursors.Hand, Tag = (englishTip, turkishTip) };
-            button.Click += (_, _) => action(); traffic.Controls.Add(button);
+            var button = new SymbolButton
+            {
+                Symbol = symbol,
+                Width = 30,
+                Height = 30,
+                CornerRadius = 12,
+                Margin = new Padding(3, 0, 3, 0),
+                Cursor = Cursors.Hand,
+                Tag = (englishTip, turkishTip)
+            };
+            button.Click += (_, _) => action();
+            traffic.Controls.Add(button);
         }
+
         Traffic("Minimize", "Küçült", "minimize", () => ShowWindow(Handle, 6));
-        Traffic("Maximize / restore", "Büyüt / geri al", "maximize", () => ShowWindow(Handle, WindowState == FormWindowState.Maximized ? 9 : 3));
+        Traffic("Maximize / restore", "Büyüt / geri al", "maximize",
+            () => ShowWindow(Handle, WindowState == FormWindowState.Maximized ? 9 : 3));
         Traffic("Close", "Kapat", "close", Close);
-        header.Controls.Add(settingsButton); header.Controls.Add(traffic);
+
+        header.Controls.Add(settingsButton);
+        header.Controls.Add(traffic);
         root.Controls.Add(header, 0, 0);
-        var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(0, 20, 0, 20), Margin = Padding.Empty, Tag = "shell" };
-        body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 210)); body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+        var body = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Padding = new Padding(0, 20, 0, 20),
+            Margin = Padding.Empty,
+            Tag = "shell"
+        };
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 210));
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.Controls.Add(body, 0, 1);
-        var nav = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 13, AutoScroll = false, Margin = new Padding(0, 0, 12, 0), Padding = new Padding(1, 0, 1, 0), Tag = "shell" };
+
+        var nav = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 13,
+            AutoScroll = false,
+            Margin = new Padding(0, 0, 12, 0),
+            Padding = new Padding(1, 0, 1, 0),
+            Tag = "shell"
+        };
         nav.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int row = 0; row < 12; row++) nav.RowStyles.Add(new RowStyle(SizeType.Absolute, row is 1 or 8 or 10 ? 16 : 42));
+        for (int row = 0; row < 12; row++)
+            nav.RowStyles.Add(new RowStyle(SizeType.Absolute, row is 1 or 8 or 10 ? 16 : 42));
         nav.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         body.Controls.Add(nav, 0, 0);
+
         AddNav(nav, "Home", "", T("Home", "Ana ekran"));
+
         void Divider()
         {
             var divider = new Panel { Dock = DockStyle.Top, Height = 1, Margin = new Padding(8, 6, 8, 0) };
-            divider.Paint += (_, e) => { using var pen = new Pen(MixColors(Bg, TextColor, .18)); e.Graphics.DrawLine(pen, 0, 0, divider.Width, 0); };
+            divider.Paint += (_, e) =>
+            {
+                using var pen = new Pen(MixColors(Bg, TextColor, .18));
+                e.Graphics.DrawLine(pen, 0, 0, divider.Width, 0);
+            };
             nav.Controls.Add(divider, 0, nav.Controls.Count);
         }
+
         Divider();
         AddNav(nav, "Mods", "", T("Mods", "Modlar"));
         AddNav(nav, "CinnabarMods", "", T("Mods", "Modlar"));
-        AddNav(nav, "Addons", "", T("Packs", "Packler")); AddNav(nav, "Skins", "", T("Skins", "Skinler")); AddNav(nav, "Worlds", "", T("Worlds", "Dünyalar")); AddNav(nav, "Servers", "", T("Servers", "Sunucular"));
+        AddNav(nav, "Addons", "", T("Packs", "Packler"));
+        AddNav(nav, "Skins", "", T("Skins", "Skinler"));
+        AddNav(nav, "Worlds", "", T("Worlds", "Dünyalar"));
+        AddNav(nav, "Servers", "", T("Servers", "Sunucular"));
+
         Divider();
         AddNav(nav, "About", "", T("About", "Hakkında"));
+
         Divider();
         AddNav(nav, "MinecraftUsage", "", T("Minecraft usage", "Minecraft kaynak kullanımı"));
-        contentHost.Dock = DockStyle.Fill; contentHost.BackColor = Surface; contentHost.Tag = "page";
-        contentHost.Margin = Padding.Empty; contentHost.Padding = new Padding(12, 13, 12, 12);
-        MakeRounded(contentHost, LauncherAppearance.Radius(20, 8)); body.Controls.Add(contentHost, 1, 0);
-        var footer = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, Tag = "shell" }; footerBar = footer;
-        footer.Paint += (_, e) => { using var pen = new Pen(lightMode ? Color.FromArgb(206, 216, 225) : Color.FromArgb(35, 49, 65)); e.Graphics.DrawLine(pen, 0, 0, footer.Width, 0); };
-        status.Dock = DockStyle.Fill; status.Font = LauncherFont.Create(8); status.TextAlign = ContentAlignment.MiddleLeft; status.Padding = Padding.Empty;
+
+        contentHost.Dock = DockStyle.Fill;
+        contentHost.BackColor = Surface;
+        contentHost.Tag = "page";
+        contentHost.Margin = Padding.Empty;
+        contentHost.Padding = new Padding(12, 13, 12, 12);
+        MakeRounded(contentHost, LauncherAppearance.Radius(20, 8));
+        body.Controls.Add(contentHost, 1, 0);
+
+        var footer = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, Tag = "shell" };
+        footerBar = footer;
+        footer.Paint += (_, e) =>
+        {
+            using var pen = new Pen(lightMode ? Color.FromArgb(206, 216, 225) : Color.FromArgb(35, 49, 65));
+            e.Graphics.DrawLine(pen, 0, 0, footer.Width, 0);
+        };
+
+        status.Dock = DockStyle.Fill;
+        status.Font = LauncherFont.Create(8);
+        status.TextAlign = ContentAlignment.MiddleLeft;
+        status.Padding = Padding.Empty;
         footer.Controls.Add(status);
+
         usageBadge?.Dispose();
         usageBadge = new LauncherUsageBadge(this) { Visible = settings.ShowUsage };
         header.Controls.Add(usageBadge);
         usageBadge.BringToFront();
-        var logs = new SymbolButton { Symbol = "Logs", Text = T("Logs", "Kayıtlar"), Size = new Size(106, 36), Cursor = Cursors.Hand };
+
+        var logs = new SymbolButton
+        {
+            Symbol = "Logs",
+            Text = T("Logs", "Kayıtlar"),
+            Size = new Size(106, 36),
+            Cursor = Cursors.Hand
+        };
         logs.Click += (_, _) => ShowPage("Logs");
         footer.Controls.Add(logs);
         logs.BringToFront();
+
         status.Padding = new Padding(0, 0, 156, 0);
+
         var logsTip = new ToolTip();
         logsTip.SetToolTip(logs, logs.AccessibleName);
         logs.Disposed += (_, _) => logsTip.Dispose();
-        languageMenu.ShowImageMargin = false; languageMenu.ShowCheckMargin = false;
+
+        languageMenu.ShowImageMargin = false;
+        languageMenu.ShowCheckMargin = false;
         languageMenu.Renderer = new SelectorMenuRenderer(this);
         languageMenu.Padding = new Padding(5);
         languageMenu.Items.Clear();
+
         foreach (var (title, code) in new[] { ("Türkçe", "TR"), ("English", "EN") })
         {
-            var item = new ToolStripMenuItem(title) { AutoSize = false, Size = new Size(166, 38), Checked = settings.Language == code };
+            var item = new ToolStripMenuItem(title)
+            {
+                AutoSize = false,
+                Size = new Size(166, 38),
+                Checked = settings.Language == code
+            };
             item.Click += (_, _) => languageMenu.SelectAndClose(() => SetLanguage(code));
             languageMenu.Items.Add(item);
         }
-        var language = new SymbolButton { Symbol = "language", Width = 36, Height = 36, Tag = "icon", AccessibleName = T("Language", "Dil") };
+
+        var language = new SymbolButton
+        {
+            Symbol = "language",
+            Width = 36,
+            Height = 36,
+            Tag = "icon",
+            AccessibleName = T("Language", "Dil")
+        };
+
+        string minecraftBedrockFolder = Path.GetDirectoryName(modsFolder)!;
+        var minecraftFolderButton = new SymbolButton
+        {
+            Symbol = "skin-pack",
+            Width = 36,
+            Height = 36,
+            Tag = "icon",
+            AccessibleName = T("Open Minecraft Bedrock folder", "Minecraft Bedrock klasörünü aç")
+        };
+
+        minecraftFolderButton.Click += (_, _) =>
+        {
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo
+                {
+                    FileName = minecraftBedrockFolder,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                ShowThemedPopup(
+                    T("Could not open folder", "Klasör açılamadı"),
+                    ex.Message);
+            }
+        };
+
+        tips.SetToolTip(minecraftFolderButton, minecraftFolderButton.AccessibleName);
+
         languageMenu.ToggleOwner = language;
         language.Click += (_, _) =>
         {
             if (languageMenu.Visible) languageMenu.Close();
-            else languageMenu.Show(language, new Point(language.Width, language.Height + 6), ToolStripDropDownDirection.BelowLeft);
+            else languageMenu.Show(language, new Point(language.Width, language.Height + 6),
+                ToolStripDropDownDirection.BelowLeft);
         };
         tips.SetToolTip(language, T("Language", "Dil"));
-        var backups = new SymbolButton { Symbol = "backup", Width = 36, Height = 36, Tag = "icon", AccessibleName = T("Backups", "Yedekler") };
+
+        var backups = new SymbolButton
+        {
+            Symbol = "backup",
+            Width = 36,
+            Height = 36,
+            Tag = "icon",
+            AccessibleName = T("Backups", "Yedekler")
+        };
         backups.Click += (_, _) => ShowBackupActions();
         tips.SetToolTip(backups, T("Backups", "Yedekler"));
-        footer.Controls.Add(backups); backups.BringToFront();
+        footer.Controls.Add(backups);
+        backups.BringToFront();
+
         void ArrangeFooterActions()
         {
             backups.Location = new Point(Math.Max(0, footer.ClientSize.Width - 40), 6);
             logs.Location = new Point(Math.Max(0, backups.Left - logs.Width - 6), 6);
         }
+
         footer.SizeChanged += (_, _) => ArrangeFooterActions();
         ArrangeFooterActions();
+
+        header.Controls.Add(minecraftFolderButton);
         header.Controls.Add(language);
+
         void ArrangeHeaderActions()
         {
             traffic.Location = new Point(header.ClientSize.Width - traffic.Width, 13);
             settingsButton.Location = new Point(traffic.Left - settingsButton.Width - 6, 13);
             language.Location = new Point(settingsButton.Left - 42, 13);
-            usageBadge.Location = new Point(Math.Max(0, language.Left - usageBadge.Width - 16), 16);
+            minecraftFolderButton.Location = new Point(language.Left - minecraftFolderButton.Width - 6, 13);
+            usageBadge.Location = new Point(
+                Math.Max(0, minecraftFolderButton.Left - usageBadge.Width - 10), 16);
         }
+
         header.Resize += (_, _) => ArrangeHeaderActions();
         ArrangeHeaderActions();
+
         root.Controls.Add(footer, 0, 2);
         TrackProximity(root);
+
         localizeShell = () =>
         {
             settingsButton.Text = settingsButton.AccessibleName = T("Settings", "Ayarlar");
             logs.Text = T("Logs", "Kayıtlar");
             logo.AccessibleName = T("Updates", "Güncellemeler");
             language.AccessibleName = T("Language", "Dil");
+            minecraftFolderButton.AccessibleName =
+                T("Open Minecraft Bedrock folder", "Minecraft Bedrock klasörünü aç");
             backups.AccessibleName = T("Backups", "Yedekler");
+
             foreach (var button in traffic.Controls.OfType<SymbolButton>())
                 if (button.Tag is ValueTuple<string, string> labels)
                     button.AccessibleName = T(labels.Item1, labels.Item2);
-            foreach (var button in new[] { settingsButton, language, backups }.Concat(traffic.Controls.OfType<SymbolButton>()))
+
+            foreach (var button in new[] { settingsButton, language, minecraftFolderButton, backups }
+                         .Concat(traffic.Controls.OfType<SymbolButton>()))
                 tips.SetToolTip(button, button.AccessibleName);
+
             ((ToolStripMenuItem)languageMenu.Items[0]).Checked = !english;
             ((ToolStripMenuItem)languageMenu.Items[1]).Checked = english;
         };
+
         localizeShell();
     }
 
