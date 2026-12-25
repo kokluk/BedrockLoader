@@ -1,12 +1,20 @@
-[Türkçe](README.md) | [English](README.en.md)
+<div align="center">
+
+<img src="docs/logo.png" alt="The BedrockLoader fox" width="160">
 
 # BedrockLoader
 
-BedrockLoader is a **Minecraft Bedrock** launcher for Windows. It starts the game and keeps your mods, packs, skins, worlds and servers in one window. Minecraft Preview and [Cinnabar](https://github.com/cinnabar-mc/cinnabar) start from the same place.
+**A Minecraft Bedrock launcher for Windows**
 
 **[Download the latest release](https://github.com/kokluk/Bedrockloader/releases/latest)** · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/kokluk/Bedrockloader/issues/new)
 
-![BedrockLoader home screen](docs/screenshots/home-en.png)
+[Türkçe](README.md) | **English**
+
+<img src="docs/screenshots/play-en.png" alt="BedrockLoader home screen">
+
+</div>
+
+BedrockLoader starts the game and keeps your mods, packs, skins, worlds and servers in one window. Minecraft Preview and [Cinnabar](https://github.com/cinnabar-mc/cinnabar) start from the same place.
 
 ## What can you do?
 
@@ -46,7 +54,7 @@ What the launcher did, grouped by day. Filter by kind, search and export.
 
 On first start you choose your name, icon, animations, sounds and Discord sharing in five short steps.
 
-![Look and sound step of the setup wizard](docs/screenshots/wizard-en.png)
+![First step of the setup wizard](docs/screenshots/welcome-en.png)
 
 ## Installation
 

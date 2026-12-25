@@ -1,12 +1,20 @@
-[Türkçe](README.md) | [English](README.en.md)
+<div align="center">
+
+<img src="docs/logo.png" alt="BedrockLoader tilkisi" width="160">
 
 # BedrockLoader
 
-BedrockLoader, Windows için bir **Minecraft Bedrock** başlatıcısıdır. Oyunu açar, modlarını, paketlerini, skinlerini, dünyalarını ve sunucularını tek pencerede toplar. Minecraft Preview ve [Cinnabar](https://github.com/cinnabar-mc/cinnabar) da aynı yerden açılır.
+**Windows için Minecraft Bedrock başlatıcısı**
 
 **[Son sürümü indir](https://github.com/kokluk/Bedrockloader/releases/latest)** · [Değişiklik geçmişi](CHANGELOG.md) · [Hata bildir](https://github.com/kokluk/Bedrockloader/issues/new)
 
-![BedrockLoader ana ekranı](docs/screenshots/home-tr.png)
+**Türkçe** | [English](README.en.md)
+
+<img src="docs/screenshots/play-tr.png" alt="BedrockLoader ana ekranı">
+
+</div>
+
+BedrockLoader oyunu açar, modlarını, paketlerini, skinlerini, dünyalarını ve sunucularını tek pencerede toplar. Minecraft Preview ve [Cinnabar](https://github.com/cinnabar-mc/cinnabar) da aynı yerden açılır.
 
 ## Neler yapabilirsin?
 
@@ -46,7 +54,7 @@ Launcher’ın yaptıkları günlere ayrılır. Türüne göre süzebilir, araya
 
 İlk açılışta adını, simgeni, animasyonları, sesleri ve Discord paylaşımını beş kısa adımda seçersin.
 
-![Kurulum sihirbazının görünüm ve ses adımı](docs/screenshots/wizard-tr.png)
+![Kurulum sihirbazının ilk adımı](docs/screenshots/welcome-tr.png)
 
 ## Kurulum
 
