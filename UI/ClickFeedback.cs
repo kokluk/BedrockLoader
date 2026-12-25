@@ -1,4 +1,3 @@
-using System.Media;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -6,33 +5,44 @@ namespace KoklukBedrockModloader;
 
 public sealed partial class MainForm
 {
-    static readonly Lazy<byte[]> ClickWave = new(CreateClickWave);
+    internal enum ClickSound { Button, Tab, On, Off, Launch }
+
+    static bool clickSoundsEnabled;
+    static readonly Dictionary<ClickSound, byte[]> ClickWaves = [];
 
     [DllImport("winmm.dll", EntryPoint = "PlaySoundW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool PlayWave(nint wave, nint module, uint flags);
 
-    static void PlayClick(Control control)
+    static void PlayClick(ClickSound sound) { if (clickSoundsEnabled) PlayClickSample(sound); }
+
+    static void PlayClickSample(ClickSound sound)
     {
-        var window = control.FindForm();
-        var launcher = window as MainForm ?? window?.Owner as MainForm;
-        if (launcher?.settings.ClickSounds != true) return;
-        PlayClickSample();
+        if (!ClickWaves.TryGetValue(sound, out var wave)) ClickWaves[sound] = wave = CreateClickWave(sound);
+        // Asynchronous playback from memory; the buffer is pinned and kept for the life of the app.
+        PlayWave(Marshal.UnsafeAddrOfPinnedArrayElement(wave, 0), 0, 0x0007);
     }
 
-    static void PlayClickSample()
+    // The game's own sounds belong to Mojang, so these are generated: a short wooden tick for every control,
+    // a rising or falling pair for switches and three soft notes for the PLAY button.
+    internal static byte[] CreateClickWave(ClickSound sound)
     {
-        try
+        var (seconds, peak, voice) = sound switch
         {
-            if (!PlayWave(Marshal.UnsafeAddrOfPinnedArrayElement(ClickWave.Value, 0), 0, 0x0007))
-                SystemSounds.Beep.Play();
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception) { }
-    }
+            ClickSound.Tab => (.05, .20, t => Tick(t, 1.35)),
+            ClickSound.On => (.13, .24, t => Tick(t, 1) + Tick(t - .055, 1.5)),
+            ClickSound.Off => (.13, .24, t => Tick(t, 1.5) + Tick(t - .055, 1)),
+            ClickSound.Launch => (.55, .30, t => 1.2 * Tick(t, .8) + Note(t - .02, 392) + Note(t - .09, 523.25) + Note(t - .16, 783.99)),
+            _ => (.07, .30, (Func<double, double>)(t => Tick(t, 1)))
+        };
+        const int sampleRate = 44100;
+        int samples = (int)(sampleRate * seconds);
+        var values = new double[samples];
+        for (int i = 0; i < samples; i++)
+            // The last few milliseconds fade out so the sound never ends in a crackle.
+            values[i] = voice(i / (double)sampleRate) * Math.Min(1, (samples - 1 - i) / 220d);
+        double gain = peak * short.MaxValue / values.Max(value => Math.Abs(value));
 
-    static byte[] CreateClickWave()
-    {
-        const int sampleRate = 22050, samples = 1200;
         using var wave = new MemoryStream();
         using (var writer = new BinaryWriter(wave, Encoding.ASCII, leaveOpen: true))
         {
@@ -40,12 +50,17 @@ public sealed partial class MainForm
             writer.Write(16); writer.Write((short)1); writer.Write((short)1); writer.Write(sampleRate);
             writer.Write(sampleRate * 2); writer.Write((short)2); writer.Write((short)16);
             writer.Write("data"u8); writer.Write(samples * 2);
-            for (int i = 0; i < samples; i++)
-                writer.Write((short)(9500 * (.65 * Math.Sin(i * .28) + .35 * Math.Sin(i * .45)) *
-                    Math.Exp(-i / 250d) * Math.Min(1, i / 12d)));
+            foreach (double value in values) writer.Write((short)(value * gain));
         }
         var pinned = GC.AllocateUninitializedArray<byte>((int)wave.Length, pinned: true);
         wave.GetBuffer().AsSpan(0, pinned.Length).CopyTo(pinned);
         return pinned;
+
+        static double Tick(double t, double pitch) => t < 0 ? 0 : Math.Min(1, t / .0006) *
+            (.55 * Math.Sin(Math.Tau * 640 * pitch * t) * Math.Exp(-t * 130) +
+             .45 * Math.Sin(Math.Tau * 1370 * pitch * t) * Math.Exp(-t * 240) +
+             .30 * Math.Sin(Math.Tau * 3100 * pitch * t) * Math.Exp(-t * 700));
+        static double Note(double t, double frequency) => t < 0 ? 0 : .5 * Math.Min(1, t / .004) * Math.Exp(-t * 9) *
+            (Math.Sin(Math.Tau * frequency * t) + .3 * Math.Sin(Math.Tau * frequency * 2 * t) * Math.Exp(-t * 12));
     }
 }

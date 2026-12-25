@@ -6,13 +6,13 @@ using System.Text.Json;
 
 namespace KoklukBedrockModloader;
 
-internal sealed record CursePack(int Id, string Name, string Summary, string Authors, Uri? Logo, Uri Website, bool CanDistribute);
+internal sealed record CursePack(int Id, string Name, string Summary, string Authors, Uri? Logo, Uri Website, bool CanDistribute, long Downloads = 0, Uri? Cover = null);
 internal sealed record CursePage(IReadOnlyList<CursePack> Packs, bool HasNext);
 internal sealed record CurseFile(string Name, Uri Download, long Size, string Sha1);
 
-internal static class CurseForgeApi
+internal static partial class CurseForgeApi
 {
-    public const int Game = 78022, Resources = 6929, Behaviors = 4984, PageSize = 2, Java = 432, Shaders = 6552, Skins = 6925, SkinPacks = 6928;
+    public const int Game = 78022, Resources = 6929, Behaviors = 4984, PageSize = 18, LastResult = 10000, Java = 432, Shaders = 6552, Skins = 6925, SkinPacks = 6928;
     public const long MaxDownload = 250L * 1024 * 1024;
     static bool Category(int value) => value is Resources or Behaviors;
     static string Text(JsonElement value, string property) => value.TryGetProperty(property, out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() ?? "" : "";
@@ -38,10 +38,10 @@ internal static class CurseForgeApi
         if (Number(json.RootElement.GetProperty("data"), "id") != Game) throw new InvalidDataException("Bedrock catalog is unavailable.");
     }
 
-    public static async Task<CursePage> SearchAsync(HttpClient http, string key, int category, string search, int offset, CancellationToken cancel, int filter = 0, bool shaders = false)
+    public static async Task<CursePage> SearchAsync(HttpClient http, string key, int category, string search, int offset, CancellationToken cancel, int filter = 0, bool shaders = false, int pageSize = PageSize)
     {
-        if (category <= 0 || offset < 0 || offset > 9998) throw new ArgumentException("Invalid catalog page.");
-        using var json = await Request(http, key, $"mods/search?gameId={(shaders ? Java : Game)}&classId={category}{(filter > 0 ? $"&categoryId={filter}" : "")}&pageSize={PageSize}&index={offset}&searchFilter={Uri.EscapeDataString(search.Trim()[..Math.Min(search.Trim().Length, 120)])}&sortField=2&sortOrder=desc", cancel);
+        if (category <= 0 || offset < 0 || offset + pageSize > LastResult) throw new ArgumentException("Invalid catalog page.");
+        using var json = await Request(http, key, $"mods/search?gameId={(shaders ? Java : Game)}&classId={category}{(filter > 0 ? $"&categoryId={filter}" : "")}&pageSize={pageSize}&index={offset}&searchFilter={Uri.EscapeDataString(search.Trim()[..Math.Min(search.Trim().Length, 120)])}&sortField=2&sortOrder=desc", cancel);
         return ParseSearch(json.RootElement, category, !Category(category), shaders);
     }
 
@@ -60,11 +60,15 @@ internal static class CurseForgeApi
             string authors = mod.TryGetProperty("authors", out var list) ? string.Join(", ", list.EnumerateArray().Take(4).Select(a => Text(a, "name"))) : "";
             bool allowed = !mod.TryGetProperty("allowModDistribution", out var distribution) || distribution.ValueKind != JsonValueKind.False;
             string summary = Text(mod, "summary");
-            result.Add(new CursePack(id, name[..Math.Min(name.Length, 180)], summary[..Math.Min(summary.Length, 1000)], authors, logo, website, allowed));
+            result.Add(new CursePack(id, name[..Math.Min(name.Length, 180)], summary[..Math.Min(summary.Length, 1000)], authors, logo, website, allowed, Downloads(mod), CoverArt(mod)));
         }
         bool next = root.TryGetProperty("pagination", out var page) && Number(page, "index") + Number(page, "resultCount") < Number(page, "totalCount");
         return new CursePage(result, next);
     }
+
+    static Uri? CoverArt(JsonElement mod) =>
+        mod.TryGetProperty("screenshots", out var shots) && shots.ValueKind == JsonValueKind.Array && shots.GetArrayLength() > 0 &&
+        shots[0].ValueKind == JsonValueKind.Object ? Cdn(Text(shots[0], "thumbnailUrl")) : null;
 
     public static async Task<CurseFile?> LatestFileAsync(HttpClient http, string key, CursePack pack, CancellationToken cancel, bool world = false, bool shaders = false, bool skins = false)
     {
@@ -98,11 +102,19 @@ internal static class CurseForgeApi
                  Text(item, "slug").Equals("worlds", StringComparison.OrdinalIgnoreCase)))
             .Select(item => Number(item, "id")).FirstOrDefault();
         if (classId <= 0) throw new InvalidDataException("Bedrock maps category is unavailable.");
-        return (classId, categories.EnumerateArray()
-            .Where(item => Number(item, "id") > 0 && Number(item, "id") != classId &&
-                Number(item, "classId") == classId && Text(item, "name").Length > 0)
-            .Select(item => (Number(item, "id"), Text(item, "name"))).ToArray());
+        return (classId, Subcategories(categories, classId));
     }
+
+    public static async Task<(int Id, string Name)[]> CategoriesAsync(HttpClient http, string key, int classId, CancellationToken cancel, bool shaders = false)
+    {
+        using var json = await Request(http, key, $"categories?gameId={(shaders ? Java : Game)}&classId={classId}", cancel);
+        return Subcategories(json.RootElement.GetProperty("data"), classId);
+    }
+
+    static (int Id, string Name)[] Subcategories(JsonElement categories, int classId) => categories.EnumerateArray()
+        .Where(item => Number(item, "id") > 0 && Number(item, "id") != classId &&
+            Number(item, "classId") == classId && Text(item, "name").Length > 0)
+        .Select(item => (Number(item, "id"), Text(item, "name"))).ToArray();
 
     internal static void ValidateSkinPack(string path)
     {

@@ -24,15 +24,16 @@ public sealed partial class MainForm
         AddPageHeading(T("Shaders", "Shaderlar"),
             T("Install compatible Java shader packs and select them in Cinnabar.", "Uyumlu Java shader paketlerini kur ve Cinnabar içinden seç."));
         AddCurseForgeHeadingButton("CurseShaders");
+        AddFolderHeadingButton(() => OpenDataFolder(Path.Combine(CinnabarDataRoot(), "shaderpacks")));
         var layout = new BufferedActionLayout { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Tag = "page" };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 130));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(130)));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(44)));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
-        var card = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = 22, Padding = new Padding(14) };
+        var card = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = S(22), Padding = new Padding(S(14)) };
         var title = WrappedText(T("Installed shader packs", "Kurulu shader paketleri"), 11, true);
         title.Dock = DockStyle.Top;
-        title.Height = 32;
+        title.Height = S(32);
         var entries = new SpacedCheckedListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, CheckOnClick = true, Tag = "card" };
         card.Controls.Add(entries);
         card.Controls.Add(title);
@@ -43,7 +44,7 @@ public sealed partial class MainForm
             if (Directory.Exists(folder)) OpenUrl(folder);
         }, 170));
         var delete = MakeButton(T("Delete checked", "Seçilenleri sil"), () => { }, 160, icon: "trash");
-        var reveal = new AnimatedActionReveal(delete, 38, 8, height => layout.RowStyles[3].Height = height)
+        var reveal = new AnimatedActionReveal(delete, S(38), S(8), height => layout.RowStyles[3].Height = height)
             { Dock = DockStyle.Fill, BackColor = Surface, Tag = "page" };
         layout.Controls.Add(reveal, 0, 3);
         delete.Click += (_, _) => Delete();

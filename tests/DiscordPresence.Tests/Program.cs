@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using BedrockLoader.Presence;
 using KoklukBedrockModloader;
 
 int passed = 0;
@@ -15,24 +14,22 @@ void Check(bool result, string description)
 using var process = Process.GetCurrentProcess();
 var game = new MinecraftInstallation.RunningGame(process.Id, process.StartTime.ToUniversalTime(), "1.26.20");
 var options = JsonSerializer.Deserialize<MainForm.DiscordOptions>("{}")! with { English = true };
-var server = new GamePresenceFrame("server", "Nether", Server: "private.example");
-var local = new GamePresenceFrame("solo", "Overworld", World: "My World");
-MainForm.PresenceSnapshot? Project(GamePresenceFrame? frame, MainForm.DiscordOptions? choices = null)
-    => MainForm.MakePresence(choices ?? options, game, frame, false);
+MainForm.PresenceSnapshot? Project(string? activity, MainForm.DiscordOptions? choices = null)
+    => MainForm.MakePresence(choices ?? options, game, activity, false);
 
-Check(Project(null) is { Details: "Minecraft 1.26.20", State: null } basic && basic.StartedUtc == game.StartedUtc, "process-only fallback");
-Check(Project(new("menu"))?.State == "Main Menu" && Project(new("loading"), options with { English = false })?.State == "Dünya yükleniyor", "observed menu and loading localized");
-Check(Project(local)?.State == "Playing solo · Overworld" && Project(server)?.State == "On a multiplayer server · Nether", "legacy settings keep names private");
-var legacy = JsonSerializer.Deserialize<MainForm.DiscordOptions>("""{"ShowWorldName":true,"ShowServer":true}""")! with { English = true };
-Check(Project(local, legacy)?.State == "Playing solo · Overworld" &&
-    Project(server, legacy)?.State == "On a multiplayer server · Nether" &&
-    Project(new("realm", "End", Server: "My realm"), legacy)?.State == "On a Realm · End",
-    "legacy settings cannot share world, server or Realm names");
-Check(Project(server, options with { ShowGameState = false, ShowTime = false, ShowVersion = false })
+Check(Project(null) is { Details: "Minecraft 1.26.20", State: null } basic && basic.StartedUtc == game.StartedUtc, "nothing is claimed when the activity cannot be told");
+Check(Project(GameActivity.Menu)?.State == "In the main menu" && Project(GameActivity.World)?.State == "In their own world" &&
+    Project(GameActivity.Server)?.State == "Playing on a server" && Project(GameActivity.Realm)?.State == "Playing on a Realm", "menu, world, server and Realm are told apart");
+var turkish = options with { English = false };
+Check(Project(GameActivity.Menu, turkish)?.State == "Ana menüde" && Project(GameActivity.World, turkish)?.State == "Kendi dünyasında" &&
+    Project(GameActivity.Server, turkish)?.State == "Sunucuda oynuyor" && Project(GameActivity.Realm, turkish)?.State == "Realm’de oynuyor", "activities are localized");
+Check(Project(GameActivity.World, options with { LocalName = "Alex" })?.State == "In their own world · Alex", "local name follows the activity");
+Check(Project("something new")?.State == null, "unknown activity is not shown");
+Check(Project(GameActivity.Server, options with { ShowGameState = false, ShowTime = false, ShowVersion = false })
     is { Details: "Minecraft", State: null, StartedUtc: null }, "independent sharing switches");
-Check(MainForm.MakePresence(options, null, server, true) == null &&
+Check(MainForm.MakePresence(options, null, GameActivity.Server, true) == null &&
     MainForm.MakePresence(options, null, null, false)?.Details == "Main Menu", "game exit clears activity, startup idle preserved");
-Check(Project(local, options with { Enabled = false }) == null, "RPC off");
+Check(Project(GameActivity.World, options with { Enabled = false }) == null, "RPC off");
 Check(Encoding.UTF8.GetByteCount(GamePresenceFrame.Text(new string('界', 100), 64)!) <= 64 &&
     GamePresenceFrame.Text("a\n\u202Eb", 64) == "ab", "Unicode byte limit and formatting controls");
 
@@ -77,35 +74,6 @@ foreach (var body in new[] { "{}", "{", "{\"Kind\":\"menu\",\"Protocol\":2}", ne
     Check(rejected, "invalid frame rejected");
 }
 
-using var changed = new SemaphoreSlim(0);
-await using (var reader = new GamePresenceReader(game.Pid, game.StartedUtc, () => changed.Release()))
-{
-    async Task Until(GamePresenceFrame expected)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
-        while (reader.Current != expected) await changed.WaitAsync(timeout.Token);
-    }
-    using (var provider = new ActivityPublisher())
-    {
-        provider.Publish(local);
-        await Until(local); Check(true, "same-user pipe and OS producer identity");
-        provider.Publish(server);
-        await Until(server); Check(reader.Current.World == null, "world to server replaces entire frame");
-    }
-    await Until(GamePresenceFrame.Unknown); Check(true, "disconnect clears last world");
-    using (var next = new ActivityPublisher())
-    {
-        next.Publish(new("menu"));
-        await Until(new("menu")); Check(true, "provider reconnect sends current snapshot");
-    }
-}
-using (var next = new ActivityPublisher())
-{
-    next.Publish(local);
-    await using var wrongStart = new GamePresenceReader(game.Pid, game.StartedUtc.AddSeconds(-1), () => { });
-    await Task.Delay(700);
-    Check(wrongStart.Current == GamePresenceFrame.Unknown, "stale process identity rejected");
-}
 await DiscordReconnect.Verify();
 Check(true, "launcher republishes activity after simulated Discord restart");
 Console.WriteLine($"{passed} checks passed.");

@@ -8,8 +8,7 @@ public sealed partial class MainForm
 {
     const string CinnabarReleases = "https://github.com/cinnabar-mc/cinnabar/releases";
     bool cinnabarMode, cinnabarBusy;
-    Button? cinnabarLaunchButton, cinnabarPlayButton;
-    Label? cinnabarChannelLabel;
+    Button? cinnabarLaunchButton;
     int cinnabarPercent = -1;
     bool cinnabarUpdating, cinnabarChecking;
     Version? cinnabarLatest;
@@ -33,31 +32,23 @@ public sealed partial class MainForm
         button.Text = CinnabarLaunchText();
         button.Enabled = !cinnabarBusy;
         button.Parent?.Invalidate();
-        if (cinnabarChannelLabel is { IsDisposed: false } label) label.Text = CinnabarChannelDescription();
-        if (cinnabarPlayButton is { IsDisposed: false } play) play.Visible = !cinnabarBusy && CinnabarUpdateAvailable(FindCinnabar());
+        if (homeHero is { IsDisposed: false } hero && hero.Controls["version"] is DockButton version) RefreshHomeVersion(version);
     }
 
     string CinnabarLaunchText()
     {
         if (cinnabarPercent >= 0)
-            return cinnabarUpdating ? T($"Updating Cinnabar {cinnabarPercent}%", $"Cinnabar güncelleniyor %{cinnabarPercent}")
-                : T($"Downloading Cinnabar {cinnabarPercent}%", $"Cinnabar indiriliyor %{cinnabarPercent}");
+            return T($"{cinnabarPercent}%", $"%{cinnabarPercent}");
         string? executable = FindCinnabar();
-        return CinnabarUpdateAvailable(executable) ? T("Update Cinnabar", "Cinnabar’ı güncelle") :
-            executable != null ? T("Launch Cinnabar", "Cinnabar’ı başlat") : T("Install Cinnabar", "Cinnabar’ı yükle");
+        return CinnabarUpdateAvailable(executable) ? T("UPDATE", "GÜNCELLE") :
+            executable != null ? T("PLAY", "OYNA") : T("INSTALL", "YÜKLE");
     }
 
     bool CinnabarUpdateAvailable(string? executable) => settings.CinnabarNightly
         ? executable != null && nightlyLatest?.Number > settings.CinnabarNightlyBuild
         : cinnabarLatest != null && CinnabarInstalledVersion(executable) is { } installed && installed < cinnabarLatest;
 
-    void CompareGames() => ShowThemedPopup(T("Minecraft and Cinnabar", "Minecraft ve Cinnabar"),
-        T("Minecraft Bedrock is the official Mojang game and supports Marketplace, Realms and native Bedrock packs.\n\nCinnabar is an independent Rust client in beta. It has separate local data and supports compatible Java shader packs. Feature and server compatibility can differ.",
-          "Minecraft Bedrock, Marketplace, Realms ve Bedrock paketlerini destekleyen resmî Mojang oyunudur.\n\nCinnabar, Rust ile geliştirilen bağımsız bir beta istemcisidir. Yerel verileri ayrı saklar ve uyumlu Java shader paketlerini destekler. Özellikler ve sunucu uyumluluğu değişebilir."));
-
-    void ExplainCinnabar() => ShowThemedPopup(T("What is Cinnabar?", "Cinnabar nedir?"),
-        T("Cinnabar is an independent, unofficial client compatible with Minecraft Bedrock. It has its own launcher and shader settings. It uses Rust and targets better performance. It is in beta and supports compatible Java shader packs through its Enhanced renderer.",
-          "Cinnabar, Minecraft Bedrock ile uyumlu, bağımsız ve resmî olmayan bir istemcidir. Kendi başlatıcısı ve shader ayarları vardır. Rust ile geliştiriliyor ve performansı artırmayı hedefliyor. Beta aşamasında. Enhanced görüntüleyici, uyumlu Java shader paketlerini destekliyor."));
+    string? AnyCinnabar() => FindCinnabar(settings.CinnabarNightly) ?? FindCinnabar(!settings.CinnabarNightly);
 
     string? FindCinnabar() => FindCinnabar(settings.CinnabarNightly);
 
@@ -247,7 +238,7 @@ public sealed partial class MainForm
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(updatesLifetime.Token);
             timeout.CancelAfter(TimeSpan.FromMinutes(35));
             ShowCinnabarProgress(0);
-            UpdateStatus(T("Downloading Cinnabar…", "Cinnabar indiriliyor…"));
+            UpdateStatus(cinnabarUpdating ? T("Updating Cinnabar…", "Cinnabar güncelleniyor…") : T("Downloading Cinnabar…", "Cinnabar indiriliyor…"));
             CinnabarNightlyCatalog.Build? nightlyBuild = nightly ? await CinnabarNightlyCatalog.ReadAsync(Http, timeout.Token) : null;
             using var json = nightly ? null : await ReadCinnabarReleaseAsync(timeout.Token);
             var release = nightlyBuild?.Package ?? ReadStablePackage(json!.RootElement);

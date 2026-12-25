@@ -36,7 +36,7 @@ public sealed partial class MainForm
         {
             get
             {
-                int side = Math.Max(1, Math.Min(Width, Height) - 6);
+                int side = Math.Max(1, Math.Min(Width, Height) - S(6));
                 return new Rectangle((Width - side) / 2, (Height - side) / 2, side, side);
             }
         }

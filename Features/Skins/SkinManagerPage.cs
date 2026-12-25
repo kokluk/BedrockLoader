@@ -20,44 +20,46 @@ public sealed partial class MainForm
         var view = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3, Tag = "page" };
         view.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 47));
         view.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 53));
-        view.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        view.RowStyles.Add(new RowStyle(SizeType.Absolute, S(46)));
         view.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        view.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        view.RowStyles.Add(new RowStyle(SizeType.Absolute, S(48)));
         skinView = view;
         var preview = new SkinPreview { Dock = DockStyle.Fill, BackColor = SurfaceAlt, ForeColor = Accent };
         var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Tag = "page" };
-        right.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        right.RowStyles.Add(new RowStyle(SizeType.Absolute, S(46)));
         right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var search = MakeTextBox();
         search.Dock = DockStyle.Fill;
         search.BorderStyle = BorderStyle.None;
-        var searchCard = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = 15, Padding = new Padding(36, 10, 12, 0), Margin = new Padding(0, 0, 0, 8), Tag = "card" };
+        var searchCard = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = S(15), Padding = new Padding(S(36), S(10), S(12), 0), Margin = new Padding(0, 0, 0, S(8)), Tag = "card" };
         searchCard.Controls.Add(search);
-        searchCard.Paint += (_, e) => SoftIcons.Draw(e.Graphics, "search", new RectangleF(11, 9, 20, 20), Muted);
+        searchCard.Paint += (_, e) => SoftIcons.Draw(e.Graphics, "search", new RectangleF(S(11), S(9), S(20), S(20)), Muted);
         search.PlaceholderText = T("Search skins", "Skin ara");
         var skinHashes = new System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string>();
-        var grid = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, Tag = "page" };
+        var grid = new FlowLayoutPanel { Tag = "page", Margin = Padding.Empty };
+        // The themed panel scrolls the grid, so the grid itself grows to fit every row.
+        grid.Layout += (_, _) => grid.Height = grid.GetPreferredSize(new Size(grid.Width, 0)).Height;
         var details = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
-        details.Dock = DockStyle.Top; details.Height = 34; details.TextAlign = ContentAlignment.MiddleCenter;
-        var stage = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = 20, Padding = new Padding(8), Tag = "card" };
+        details.Dock = DockStyle.Top; details.Height = S(34); details.TextAlign = ContentAlignment.MiddleCenter;
+        var stage = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = S(20), Padding = new Padding(S(8)), Tag = "card" };
         stage.Controls.Add(preview);
         var layer = MakeButton(T("Layers: On", "Katman: Açık"), () => { }, 164, "layers");
         var motion = MakeButton(T("Motion · Idle", "Hareket · Duruş"), () => { });
         motion.Dock = DockStyle.Fill; motion.Tag = "primary";
-        var motionBar = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 38, ColumnCount = 2, RowCount = 1, Tag = "card" };
+        var motionBar = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = S(38), ColumnCount = 2, RowCount = 1, Tag = "card" };
         motionBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        motionBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 43));
-        motion.Margin = new Padding(0, 0, 6, 0);
+        motionBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(43)));
+        motion.Margin = new Padding(0, 0, S(6), 0);
         motionBar.Controls.Add(motion, 0, 0);
         stage.Controls.Add(motionBar);
         stage.Controls.Add(details);
-        var trash = new SymbolButton { Symbol = "trash", Size = new Size(36, 36), Anchor = AnchorStyles.None, Margin = Padding.Empty, AccessibleName = T("Remove skin", "Skini kaldır") };
+        var trash = new SymbolButton { Symbol = "trash", Size = new Size(S(36), S(36)), Anchor = AnchorStyles.None, Margin = Padding.Empty, AccessibleName = T("Remove skin", "Skini kaldır") };
         motionBar.Controls.Add(trash, 1, 0);
         motion.Click += (_, _) => motion.Text = preview.NextMotion() switch
         { 1 => T("Motion · Walk", "Hareket · Yürüme"), 2 => T("Motion · Run", "Hareket · Koşma"), _ => T("Motion · Idle", "Hareket · Duruş") };
         layer.Click += (_, _) => layer.Text = preview.ToggleLayers() ? T("Layers: On", "Katman: Açık") : T("Layers: Off", "Katman: Kapalı");
         right.Controls.Add(searchCard, 0, 0);
-        right.Controls.Add(grid, 0, 1);
+        right.Controls.Add(new ThemedScrollPanel(this, grid) { Dock = DockStyle.Fill, Tag = "page", Margin = Padding.Empty }, 0, 1);
         view.Controls.Add(stage, 0, 1);
         view.SetRowSpan(stage, 2);
         view.Controls.Add(right, 1, 1);
@@ -68,6 +70,7 @@ public sealed partial class MainForm
         AddPageHeading(T("Skin Manager", "Skin Yöneticisi"), T("Preview and manage Minecraft skins.", "Minecraft skinlerini önizle ve yönet."));
 
         AddCurseForgeHeadingButton("CurseSkins");
+        AddFolderHeadingButton(() => OpenDataFolder(Path.Combine(comMojangRoot, "skin_packs")));
         string? folder = null;
         bool favoritesFolder = false;
         SkinEntry? selection = null;
@@ -104,7 +107,7 @@ public sealed partial class MainForm
             }
             if (grid.Controls.Count == 0)
                 grid.Controls.Add(new Label { AutoSize = true, Text = T("No skins found.", "Skin bulunamadı.") });
-            grid.ResumeLayout();
+            grid.ResumeLayout(true);
             SelectSkin(visible.FirstOrDefault(skin => skin.Id == selected) ?? visible.FirstOrDefault());
 
             void AddFolder(string title, string? pack, bool favorites = false)
@@ -280,8 +283,8 @@ public sealed partial class MainForm
             SkinId = skin?.Id;
             favorite = skin?.Favorite == true;
             this.favoritesFolder = favoritesFolder;
-            Size = new Size(98, 84);
-            CornerRadius = 15;
+            Size = new Size(S(98), S(84));
+            CornerRadius = S(15);
             if (skin is null) return;
             using var stream = new MemoryStream(skin.Png);
             using var image = Image.FromStream(stream);
@@ -297,7 +300,7 @@ public sealed partial class MainForm
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            var icon = new Rectangle((Width-40)/2, 9, 40, 40);
+            var icon = new Rectangle((Width-S(40))/2, S(9), S(40), S(40));
             var state = e.Graphics.Save();
             ApplyIconMotion(e.Graphics, icon);
             if (thumbnail is not null)
@@ -309,9 +312,9 @@ public sealed partial class MainForm
             else
                 SoftIcons.Draw(e.Graphics, favoritesFolder ? "skin-star" : "skin-pack", icon, ForeColor, true);
             e.Graphics.Restore(state);
-            if (favorite) SoftIcons.Draw(e.Graphics, "skin-star", new RectangleF(Width - 23, 6, 16, 16), ForeColor, true);
+            if (favorite) SoftIcons.Draw(e.Graphics, "skin-star", new RectangleF(Width - S(23), S(6), S(16), S(16)), ForeColor, true);
             TextRenderer.DrawText(e.Graphics, title, Font,
-                new Rectangle(5, 51, Width-10, Height-55), ForeColor,
+                new Rectangle(S(5), S(51), Width-S(10), Height-S(55)), ForeColor,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         }
         protected override void Dispose(bool disposing)

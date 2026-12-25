@@ -7,6 +7,5 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../KoklukBedrockModloader.csproj" />
-    <Compile Include="../../tools/PresencePlugin/ActivityPublisher.cs" Link="ActivityPublisher.cs" />
   </ItemGroup>
 </Project>

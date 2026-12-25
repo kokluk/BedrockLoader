@@ -76,7 +76,7 @@ public sealed partial class MainForm
             base.OnPaint(e);
             if (texture is not { } bitmap)
             {
-                SoftIcons.Draw(e.Graphics, "question", new RectangleF((Width - 64) / 2f, (Height - 64) / 2f, 64, 64), ForeColor);
+                SoftIcons.Draw(e.Graphics, "question", new RectangleF((Width - S(64)) / 2f, (Height - S(64)) / 2f, S(64), S(64)), ForeColor);
                 return;
             }
             var camera = Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateRotationX(pitch);
@@ -150,10 +150,10 @@ public sealed partial class MainForm
         using var bitmap = new Bitmap(image.Width, image.Height, PixelFormat.Format32bppArgb);
         using (var graphics = Graphics.FromImage(bitmap)) graphics.DrawImageUnscaled(image, 0, 0);
         using var dialog = new RoundedPopupForm(Accent) { FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, Text = T("Edit skin", "Skini düzenle"), StartPosition = FormStartPosition.CenterParent,
-            ClientSize = new Size(Math.Min(750, ClientSize.Width - 32), Math.Min(590, ClientSize.Height - 32)),
-            BackColor = Surface, ForeColor = TextColor, Padding = new Padding(14), MinimizeBox = false, MaximizeBox = false };
+            ClientSize = new Size(Math.Min(S(750), ClientSize.Width - S(32)), Math.Min(S(590), ClientSize.Height - S(32))),
+            BackColor = Surface, ForeColor = TextColor, Padding = new Padding(S(14)), MinimizeBox = false, MaximizeBox = false };
         var name = MakeTextBox(skin.Name); name.BorderStyle = BorderStyle.None; name.Dock = DockStyle.Fill;
-        var nameCard = new RoundedPanel { Width = 138, Height = 36, CornerRadius = 16, BackColor = SurfaceAlt, Padding = new Padding(10, 8, 10, 0) };
+        var nameCard = new RoundedPanel { Width = S(138), Height = S(36), CornerRadius = S(16), BackColor = SurfaceAlt, Padding = new Padding(S(10), S(8), S(10), 0) };
         nameCard.Controls.Add(name);
         bool slim = skin.Slim;
         var model = MakeButton(slim ? "Alex" : "Steve", () => { }, 84, "Skins");
@@ -170,9 +170,9 @@ public sealed partial class MainForm
         erase.Click += (_, _) => SetEraser(!erasing);
         SetEraser(false);
         Color ink = Color.White;
-        var palette = new RoundedPanel { Dock = DockStyle.Left, Width = 150, CornerRadius = 18,
-            BackColor = SurfaceAlt, Padding = new Padding(9) };
-        var colorPreview = new RoundedPanel { Dock = DockStyle.Top, Height = 26, CornerRadius = 9, BackColor = ink };
+        var palette = new RoundedPanel { Dock = DockStyle.Left, Width = S(150), CornerRadius = S(18),
+            BackColor = SurfaceAlt, Padding = new Padding(S(9)) };
+        var colorPreview = new RoundedPanel { Dock = DockStyle.Top, Height = S(26), CornerRadius = S(9), BackColor = ink };
         var hex = MakeTextBox("#FFFFFF");
         hex.Dock = DockStyle.Top;
         hex.MaxLength = 7;
@@ -185,10 +185,10 @@ public sealed partial class MainForm
             colorPreview.BackColor = ink;
             SetEraser(false);
         };
-        var wheel = new SkinColorWheel { Dock = DockStyle.Top, Height = 105,
+        var wheel = new SkinColorWheel { Dock = DockStyle.Top, Height = S(105),
             AccessibleName = T("Color wheel", "Renk çarkı") };
         wheel.ColorPicked += color => hex.Text = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
-        var swatches = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(0, 5, 0, 0) };
+        var swatches = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(0, S(5), 0, 0) };
         foreach (string code in new[] { "#FFFFFF", "#CCCCCC", "#777777", "#181818", "#E05263", "#FA98AB",
                      "#F79455", "#FFD66B", "#8BCC7E", "#38AC76", "#4EBAC0", "#368FDA",
                      "#6575D5", "#9E75DE", "#E886CF", "#825642", "#DCAD90", "#F8D2B6",
@@ -196,8 +196,8 @@ public sealed partial class MainForm
                      "#153878", "#41296E", "#802658", "#FFEEE2", "#AAF0D7", "#BCCEFF" })
         {
             Color color = ColorTranslator.FromHtml(code);
-            var swatch = new MaterialColorButton { SwatchColor = color, BackColor = color, Size = new Size(23, 23),
-                Margin = new Padding(2), CornerRadius = 11, AccessibleName = code };
+            var swatch = new MaterialColorButton { SwatchColor = color, BackColor = color, Size = new Size(S(23), S(23)),
+                Margin = new Padding(2), CornerRadius = S(11), AccessibleName = code };
             swatch.Click += (_, _) => { hex.Text = code; SetEraser(false); };
             swatches.Controls.Add(swatch);
         }
@@ -208,13 +208,13 @@ public sealed partial class MainForm
         var save = MakeButton(T("Save", "Kaydet"), () => dialog.DialogResult = DialogResult.OK, 96);
         save.Tag = "primary";
         ApplyButtonPalette(save);
-        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = 47, ColumnCount = 5, RowCount = 1 };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 205));
+        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = S(47), ColumnCount = 5, RowCount = 1 };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(205)));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var actionWidths = new ColumnStyle[3];
         for (int i = 0; i < actionWidths.Length; i++)
         {
-            actionWidths[i] = new ColumnStyle(SizeType.Absolute, 112);
+            actionWidths[i] = new ColumnStyle(SizeType.Absolute, S(112));
             header.ColumnStyles.Add(actionWidths[i]);
         }
         var cancel = MakeButton(T("Cancel", "Vazgeç"), () => dialog.DialogResult = DialogResult.Cancel, 104);
@@ -224,22 +224,22 @@ public sealed partial class MainForm
         for (int i = 0; i < headerActions.Length; i++)
         {
             headerActions[i].Dock = DockStyle.Fill;
-            headerActions[i].Margin = new Padding(4, 0, 4, 7);
+            headerActions[i].Margin = new Padding(S(4), 0, S(4), S(7));
             header.Controls.Add(headerActions[i], i + 2, 0);
         }
         void FitHeader()
         {
-            int actionWidth = Math.Max((int)Math.Ceiling(112 * dialog.DeviceDpi / 96d),
-                headerActions.Max(b => TextRenderer.MeasureText(b.Text, b.Font).Width) + 60);
+            int actionWidth = Math.Max((int)Math.Ceiling(S(112) * dialog.DeviceDpi / 96d),
+                headerActions.Max(b => TextRenderer.MeasureText(b.Text, b.Font).Width) + S(60));
             foreach (var style in actionWidths) style.Width = actionWidth;
-            header.ColumnStyles[0].Width = Math.Clamp(header.ClientSize.Width - 3 * actionWidth, 80,
-                (int)Math.Ceiling(205 * dialog.DeviceDpi / 96d));
+            header.ColumnStyles[0].Width = Math.Clamp(header.ClientSize.Width - 3 * actionWidth, S(80),
+                (int)Math.Ceiling(S(205) * dialog.DeviceDpi / 96d));
         }
         header.Resize += (_, _) => FitHeader();
         FitHeader();
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(0, 8, 0, 0), WrapContents = true };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(0, S(8), 0, 0), WrapContents = true };
         var canvas = new PictureBox { Dock = DockStyle.Fill, BackColor = SurfaceAlt, Margin = Padding.Empty };
-        MakeRounded(canvas, 14);
+
         var overlay = MakeButton(T("Overlay PNG", "Bindir"), OverlayPng, 136, "image-overlay");
         ApplyButtonPalette(overlay);
         bool showLayers = true;
@@ -262,16 +262,16 @@ public sealed partial class MainForm
             canvas.Cursor = sampling ? Cursors.Cross : Cursors.Default;
         };
         bar.Controls.AddRange([picker, erase, overlay, layerButton]);
-        var footer = new Panel { Dock = DockStyle.Bottom, Height = 53 };
+        var footer = new Panel { Dock = DockStyle.Bottom, Height = S(53) };
         footer.Controls.Add(bar);
         void FitFooter() => footer.Height = bar.Controls.Cast<Control>().Sum(control => control.Width + control.Margin.Horizontal)
-            <= footer.ClientSize.Width ? 53 : 99;
+            <= footer.ClientSize.Width ? S(53) : S(99);
         footer.Resize += (_, _) => FitFooter();
         FitFooter();
         dialog.CancelButton = cancel;
         Rectangle Area()
         {
-            int side = Math.Max(1, Math.Min(canvas.Width, canvas.Height) - 12);
+            int side = Math.Max(1, Math.Min(canvas.Width, canvas.Height) - S(12));
             if (side >= bitmap.Width) side -= side % bitmap.Width;
             return new Rectangle((canvas.Width - side) / 2, (canvas.Height - side) / 2, side, side);
         }
@@ -309,10 +309,10 @@ public sealed partial class MainForm
         canvas.MouseDown += (sender,e) => { sampledStroke = false; PaintPixel(sender,e); };
         canvas.MouseMove += PaintPixel;
         var editor = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
-        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
-        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 13));
+        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(150)));
+        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(13)));
         editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var separator = new Panel { Dock = DockStyle.Fill, Margin = new Padding(6, 7, 6, 7), BackColor = MixColors(Surface, TextColor, .20) };
+        var separator = new Panel { Dock = DockStyle.Fill, Margin = new Padding(S(6), S(7), S(6), S(7)), BackColor = MixColors(Surface, TextColor, .20) };
         editor.Controls.Add(palette, 0, 0);
         palette.Dock = DockStyle.Fill;
         editor.Controls.Add(separator, 1, 0);

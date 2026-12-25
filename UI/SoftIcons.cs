@@ -231,7 +231,7 @@ internal static class SoftIcons
                     using (var p = new GraphicsPath())
                     {
                         p.AddBezier(9, 5.5f, 8, 5, 7, 5.5f, 7, 6.8f); p.AddLine(7, 6.8f, 7, 17.2f); p.AddBezier(7, 17.2f, 7, 18.5f, 8, 19, 9, 18.5f);
-                        p.AddLine(9, 18.5f, 18, 13.2f); p.AddBezier(18, 13.2f, 19.3f, 12.5f, 19.3f, 11.5f, 18, 10.8f); p.AddLine(18, 10.8f, 9, 5.5f); p.CloseFigure(); graphics.FillPath(Brushes.Black, p);
+                        p.AddLine(9, 18.5f, 18, 13.2f); p.AddBezier(18, 13.2f, 19.3f, 12.5f, 19.3f, 11.5f, 18, 10.8f); p.AddLine(18, 10.8f, 9, 5.5f); p.CloseFigure(); graphics.FillPath(solid, p);
                     }
                     break;
                 case "sliders":
@@ -306,6 +306,7 @@ internal static class SoftIcons
     public static GraphicsPath Round(float x, float y, float width, float height, float radius)
     {
         var path = new GraphicsPath(); float d = Math.Min(radius * 2, Math.Min(width, height));
+        if (d <= 0) { path.AddRectangle(new RectangleF(x, y, width, height)); return path; }
         path.AddArc(x, y, d, d, 180, 90); path.AddArc(x + width - d, y, d, d, 270, 90);
         path.AddArc(x + width - d, y + height - d, d, d, 0, 90); path.AddArc(x, y + height - d, d, d, 90, 90); path.CloseFigure(); return path;
     }

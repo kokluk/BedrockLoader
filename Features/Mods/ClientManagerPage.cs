@@ -6,9 +6,9 @@ public sealed partial class MainForm
     {
         AddPageHeading("OderSoClient", T("Manage local OderSo DLL files.", "Yerel OderSo DLL dosyalarını yönet."));
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Tag = "page" };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(56)));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(48)));
         var guidance = WrappedText(T("Use the official OderSo launcher to start the client. Local DLLs are listed for inspection.",
             "İstemciyi başlatmak için resmî OderSo Launcher’ı kullan. Yerel DLL dosyalarını burada inceleyebilirsin."));
         guidance.Dock = DockStyle.Fill;

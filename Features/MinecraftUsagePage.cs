@@ -107,15 +107,16 @@ public sealed partial class MainForm
     {
         AddPageHeading(T("Minecraft resource usage", "Minecraft kaynak kullanımı"),
             T("CPU is shown as a percentage of total system capacity.", "CPU, toplam sistem kapasitesinin yüzdesi olarak gösterilir."));
-        var layout = new RoundedSettingsList(this) { Height = 338, ColumnCount = 2, RowCount = 7,
-            Padding = new Padding(16), Tag = "settings-card" };
+        int usageHeight = S(338);
+        var layout = new RoundedSettingsList(this) { Height = usageHeight, ColumnCount = 2, RowCount = 7,
+            Padding = new Padding(S(16)), Tag = "settings-card" };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        foreach (int height in new[] { 56, 31, 34, 45, 45, 46, 44 }) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+        foreach (int height in new[] { 56, 31, 34, 45, 45, 46, 44 }) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(height)));
         Label AddMetric(int column)
         {
-            var tile = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = 14,
-                Margin = new Padding(column == 0 ? 0 : 5, 0, column == 0 ? 5 : 0, 4), Tag = "usage-metric" };
+            var tile = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = S(14),
+                Margin = new Padding(column == 0 ? 0 : S(5), 0, column == 0 ? S(5) : 0, S(4)), Tag = "usage-metric" };
             var value = WrappedText("", 15, true);
             value.Dock = DockStyle.Fill;
             value.TextAlign = ContentAlignment.MiddleCenter;
@@ -132,6 +133,7 @@ public sealed partial class MainForm
         RenderMinecraftUsage();
 
         var limitsTitle = WrappedText(T("Notification thresholds", "Bildirim eşikleri"), 11, true);
+        limitsTitle.Dock = DockStyle.Fill;
         layout.Controls.Add(limitsTitle, 0, 2);
         layout.SetColumnSpan(limitsTitle, 2);
         TextBox AddLimit(string title, int row, int value)
@@ -164,8 +166,7 @@ public sealed partial class MainForm
                     "CPU için 0–100, RAM için 0–1048576 arasında tam sayı gir.");
                 return;
             }
-            if (settings.MinecraftCpuLimit != cpuLimit || settings.MinecraftRamLimitMiB != ramLimit)
-                minecraftUsageAlerted = false;
+            if (settings.MinecraftCpuLimit != cpuLimit || settings.MinecraftRamLimitMiB != ramLimit) minecraftUsageAlerted = false;
             settings.MinecraftCpuLimit = cpuLimit;
             settings.MinecraftRamLimitMiB = ramLimit;
             help.Text = helpText;
@@ -175,6 +176,46 @@ public sealed partial class MainForm
         save.Tag = "primary";
         save.Anchor = AnchorStyles.Right;
         layout.Controls.Add(save, 1, 6);
-        contentHost.Controls.Add(new ThemedScrollPanel(this, layout) { Dock = DockStyle.Fill });
+        var info = BuildMinecraftUsageInfo();
+        var page = new Panel { Tag = "page", Margin = Padding.Empty };
+        page.Controls.AddRange([layout, info]);
+        page.Resize += (_, _) => Arrange();
+        contentHost.Controls.Add(new ThemedScrollPanel(this, page) { Dock = DockStyle.Fill, Tag = "page" });
+        Arrange();
+
+        // Side by side when there is room, otherwise the explanation goes below the controls.
+        void Arrange()
+        {
+            int width = page.ClientSize.Width;
+            if (width < S(200)) return;
+            bool wide = width >= S(760);
+            int controls = wide ? (width - S(12)) * 46 / 100 : width, text = wide ? width - controls - S(12) : width;
+            layout.SetBounds(0, 0, controls, usageHeight);
+            info.SetBounds(wide ? controls + S(12) : 0, wide ? 0 : usageHeight + S(12), text, Math.Max(info.MeasureHeight(text), wide ? usageHeight : 0));
+            int height = Math.Max(layout.Bottom, info.Bottom);
+            if (page.Height != height) page.Height = height;
+        }
     }
+
+    InfoList BuildMinecraftUsageInfo() => new(this,
+    [
+        new("settings", T("CPU (processor)", "CPU (işlemci)"),
+            T("The share of your processor’s total power that the game uses. 100% means every core is fully busy.",
+              "Oyunun, işlemcinin toplam gücünden kullandığı pay. %100, bütün çekirdeklerin tam dolu olduğu anlamına gelir.")),
+        new("memory", T("RAM (memory)", "RAM (bellek)"),
+            T("The memory the game holds right now. 1024 MiB is about 1 GB.",
+              "Oyunun şu anda tuttuğu bellek. 1024 MiB yaklaşık 1 GB eder.")),
+        new("sound", T("Notification thresholds", "Bildirim eşikleri"),
+            T("Windows notifies you when the game goes over your number, for example 80 for CPU or 4096 for RAM. 0 turns that notification off.",
+              "Oyun yazdığın sayıyı aşınca Windows bildirimi gelir. Örneğin CPU için 80, RAM için 4096 yazabilirsin. 0 yazarsan o bildirim kapanır.")),
+        new("question", T("What if the values are high?", "Değerler yüksekse ne yapmalı?"),
+            T("Lowering the render distance and turning off heavy texture packs or add-ons usually helps.",
+              "Görüş mesafesini düşürmek, ağır doku paketlerini ve eklentileri kapatmak çoğu zaman işe yarar.")),
+        new("status", T("How does it measure?", "Nasıl ölçüyor?"),
+            T("It reads the values every 2 seconds and changes nothing in the game. It works while the launcher is open, also in the system tray.",
+              "2 saniyede bir değerleri okur, oyunda hiçbir şeyi değiştirmez. Launcher açıkken, sistem tepsisindeyken de çalışır."))
+    ],
+        T("What is this page for?", "Bu bölüm ne işe yarar?"),
+        T("It shows how much of your PC Minecraft uses while you play. If the game stutters, it helps you see whether the processor or the memory is the limit.",
+          "Minecraft açıkken bilgisayarını ne kadar kullandığını gösterir. Oyun takılıyorsa sorunun işlemciden mi, bellekten mi geldiğini anlamana yardım eder."));
 }

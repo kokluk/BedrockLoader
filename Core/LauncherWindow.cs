@@ -66,7 +66,7 @@ public sealed partial class MainForm
             ShowLauncherIntro();
             Show();
         }
-        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, 9);
         Activate();
         RefreshDownloadTaskbar();
     }
@@ -80,7 +80,4 @@ public sealed partial class MainForm
         trayIcon = null;
     }
 
-    static bool WindowsUsesLightTheme() =>
-        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-            "AppsUseLightTheme", 1) is not 0;
 }

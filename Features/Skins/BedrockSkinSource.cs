@@ -112,13 +112,10 @@ internal static class BedrockSkinSource
 
         static void Check(string item)
         {
-            try
-            {
-                if ((File.GetAttributes(item) & FileAttributes.ReparsePoint) != 0)
-                    throw new InvalidDataException("Linked game files are excluded.");
-            }
-            catch (FileNotFoundException) { }
-            catch (DirectoryNotFoundException) { }
+            // Missing files read as -1 here. File.GetAttributes would throw for each of them, which takes milliseconds.
+            var attributes = new FileInfo(item).Attributes;
+            if ((int)attributes != -1 && (attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Linked game files are excluded.");
         }
     }
 

@@ -2,103 +2,121 @@
 
 # BedrockLoader
 
-BedrockLoader is a Windows launcher and content manager for **Minecraft Bedrock** and **Cinnabar**. Switch between clients from the home screen and manage your mods, packs, skins, worlds, and servers in one place.
+BedrockLoader is a **Minecraft Bedrock** launcher for Windows. It starts the game and keeps your mods, packs, skins, worlds and servers in one window. Minecraft Preview and [Cinnabar](https://github.com/cinnabar-mc/cinnabar) start from the same place.
 
-[Windows x64 installer and release notes](https://github.com/kokluk/Bedrockloader/releases/tag/v0.18.3) · [Changelog (Turkish)](CHANGELOG.md)
+**[Download the latest release](https://github.com/kokluk/Bedrockloader/releases/latest)** · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/kokluk/Bedrockloader/issues/new)
 
-## App preview
+![BedrockLoader home screen](docs/screenshots/home-en.png)
 
-### Home
+## What can you do?
 
-Launch Minecraft, switch to Cinnabar, and access your installed mods and packs.
+| Section | Features |
+| --- | --- |
+| **Play** | Start Minecraft, Minecraft Preview or Cinnabar. If the game is not installed, **Install** opens its Microsoft Store page. The folder icon shows the game’s data folder. |
+| **Mods** | Drop DLL mods into the window or choose them as files. Install several mods together from the **Mod Center**, up to four are downloaded at once. |
+| **Packs** | Install, export or delete resource and behavior packs. |
+| **Skins** | Preview skins in 3D, mark favorites, edit them and send them to Minecraft. |
+| **Worlds** | See and export your worlds, and import `.mcworld` files. |
+| **Servers** | Save your servers, see their latency and add them to Minecraft. |
+| **Resource usage** | Watch how much processor and memory the game uses, with optional alerts. Turn this page on in **Customization settings**. |
 
-![BedrockLoader home screen in English](docs/screenshots/home-en.png)
+The **CurseForge** catalog for packs, worlds, skin packs and Cinnabar shaders opens inside the launcher. It needs your own CurseForge API key, which is stored encrypted for your Windows account.
 
-### Skin manager and editor
+## Screenshots
 
-Preview skins in 3D, add them to favorites, and use **Edit** to open the editor.
+### Skin manager
 
-![3D character preview in the Skin Manager](docs/screenshots/skin-manager-en.png)
+Turn the skin around, try its motions and draw on it with **Edit**.
 
-### Themes
+![3D skin preview](docs/screenshots/skins-en.png)
 
-AMOLED uses a pure black background in dark mode and offers the same eight accent colors as Material You.
+### Packs
 
-Choose a preset theme or customize the interface with the Material You color palette.
+Just drop `.mcpack`, `.mcaddon` and `.zip` files into the window.
 
-![Material You color palette in Settings](docs/screenshots/material-you-en.png)
+![Resource and behavior packs](docs/screenshots/packs-en.png)
+
+### Logs
+
+What the launcher did, grouped by day. Filter by kind, search and export.
+
+![Logs grouped by day](docs/screenshots/logs-en.png)
+
+### Setup wizard
+
+On first start you choose your name, icon, animations, sounds and Discord sharing in five short steps.
+
+![Look and sound step of the setup wizard](docs/screenshots/wizard-en.png)
 
 ## Installation
 
-1. Open the [v0.18.3 release](https://github.com/kokluk/Bedrockloader/releases/tag/v0.18.3).
-2. Download and run **BedrockLoader-Setup-v0.18.3-x64.exe** from **Assets**.
-3. Choose your theme, effects, and Discord Rich Presence preferences in the setup wizard. A name for the home screen greeting is optional.
+You need Windows 10 or 11 (x64). You must own Minecraft to play it.
 
-The installer includes the .NET runtime. To verify the download, compare the output below with **SHA256SUMS-v0.18.3.txt** from the same release.
+1. Open the [latest release](https://github.com/kokluk/Bedrockloader/releases/latest).
+2. Download `BedrockLoader-Setup-…-x64.exe` from **Assets** and run it.
+3. Complete the steps of the wizard.
+
+.NET is included, and administrator rights are not needed. The installer is not digitally signed, so Windows may show a warning. You can compare the file with `SHA256SUMS` on the same page:
 
 ```powershell
-Get-FileHash .\BedrockLoader-Setup-v0.18.3-x64.exe -Algorithm SHA256
+Get-FileHash .\BedrockLoader-Setup-*-x64.exe -Algorithm SHA256
 ```
 
-## Games and content
+## Using mods
 
-| Section | What you can do |
-| --- | --- |
-| **Minecraft Bedrock** | Detect and launch an installed copy, or start installation through the Microsoft Store. |
-| **Cinnabar** | Download and verify the Windows package, check for updates, view local worlds, and manage compatible Java shader packs. |
-| **Mods and packs** | Add local DLL mods, browse available versions in the Mod Center, and manage resource and behavior packs separately. |
-| **Skins and worlds** | Preview skins in 3D, edit and export PNGs, apply skins through Minecraft, and import MCWORLD files. |
-| **Servers** | Save IPv4, IPv6, and hostname entries, organize favorites, check latency, and add supported entries to Minecraft or copy addresses for Cinnabar. |
+1. Press **Modloader** on the **Play** page. It shows where the file comes from and where it goes, and downloads only after you agree.
+2. Add your own DLL files on the **Mods** page, or open the **Mod Center**.
+3. Restart Minecraft.
 
-CurseForge catalogs are available for packs, worlds, skins, and Cinnabar shaders. Use the catalog’s **Connection** dialog if you need to enter an API key. Cinnabar is an independent Rust-based Bedrock client. Shader and server compatibility may differ between clients. [Cinnabar project](https://github.com/cinnabar-mc/cinnabar)
+The Mod Center reads its list from `catalog.json` in [bedrockmodsrepo](https://github.com/kokluk/bedrockmodsrepo). The size and SHA-256 of every download are checked before it is installed. Mods run code inside the game, so install only mods you trust.
 
-Install Minecraft for Windows through the Microsoft Store or Xbox app. The Cinnabar Mods page manages personal WASM files. Review and grant mod permissions in Cinnabar. Logs and available crash reports can be exported as ZIP files.
+## Cinnabar
 
-## Minecraft mods
+Cinnabar is an independent Bedrock client written in Rust. Choose it in the left menu and the launcher downloads, verifies and updates it. You can switch between the **Stable** and **Nightly** channels and manage WASM mods and shaders. Shader and server compatibility may differ from Minecraft.
 
-Use **Install modloader** on Home to download the modloader to the Minecraft Content folder after confirmation. Use the **Mods** page to add local DLL files.
+## Discord
 
-While the selected Minecraft or Cinnabar game is running, **Close normally** and **Force close** appear on Home. Force close requires confirmation.
+Your Discord profile can show whether you are in the menu, your own world, a server or a Realm. No mod is added to the game for this. Choose what is shared in **Settings → Discord RPC**. World, server and Realm names are never shared.
 
 ## Settings and backups
 
-- In advanced settings, **Installation folders** includes a **Minecraft AppData** shortcut. **Delete folder** asks for confirmation before removing an eligible folder. Deleting AppData can remove worlds, packs and settings.
-- Open **Customization → Launcher Settings** to choose the taskbar icon and preview round or square buttons. Cancel restores the previous shape.
-- **Settings → Discord RPC** controls version and playtime sharing and can install a single-DLL activity mod for local worlds. World names, server addresses and Realm names are never shared.
-- Enable **Settings → Customization → Minecraft resource usage** to add live CPU and RAM readings to the Minecraft sidebar. Set notification thresholds on that page. A threshold of 0 turns off alerts for that metric.
-- Open **Worlds → CurseForge** and use **API Key** to save your key encrypted for your Windows account, or browse maps using **Open website**.
-- You can reopen the setup wizard from **Shortcuts** in advanced settings.
-- Export settings and saved servers as JSON, or choose game content to include in a full ZIP backup. Import processes the selected items and preserves existing game files.
-- The launcher keeps the latest 300 log lines. Closing the launcher sends it to the system tray by default. Opening it again restores the existing window.
+- **Customization settings:** Animations, click sound, system tray, starting with Windows and the launcher icon.
+- **Backups:** In the profile menu at the top left. Save your settings and servers to one file. A full backup can also include worlds, packs, mods, skins and Cinnabar data. Restoring keeps existing game files.
+- **Installation folders:** Under **Show advanced settings**. Open the game and data folders. **Delete folder** asks first, because deleting the data folder also deletes your worlds.
+
+When you close the window, the launcher keeps running in the system tray by default.
+
+## Where is your data?
+
+| Content | Location |
+| --- | --- |
+| Settings, logs and the skin library | `%APPDATA%\BedrockLoader` |
+| Local mods | `%APPDATA%\Minecraft bedrock\mods` |
 
 ## Build from source
 
-On Windows, run this from the repository root with the **.NET 10 SDK** installed.
+You need Windows and the **.NET 10 SDK**:
 
 ```powershell
 dotnet build .\KoklukBedrockModloader.csproj -c Release
 ```
 
-To build the Windows x64 installer, install **Inno Setup 6** and adjust the compiler path if needed.
+The installer also needs **Inno Setup 6**:
 
 ```powershell
 .\installer\build.ps1 -IsccPath 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 ```
 
-The installer is written to **installer-output** and the standalone application to **installer-payload-v0.18.3**.
+The installer is written to `installer-output`. See [installer/README.md](installer/README.md) (Turkish) for details.
 
-### Tests
+The tests are in the `tests` folder and run one at a time:
 
 ```powershell
 dotnet run --project .\tests\PackLibrary.Tests -c Release
-dotnet run --project .\tests\BedrockServers.Tests -c Release
-dotnet run --project .\tests\ReleaseUpdates.Tests -c Release -- .\installer-payload-v0.18.3\BedrockLoader.exe
 ```
 
-Build the installer payload before running the updater test. The test uses the executable for file verification.
-
-## Data and license
-
-Settings, logs, and the local skin library are stored under **%APPDATA%\BedrockLoader**. Local mods are stored under **%APPDATA%\Minecraft bedrock\mods**.
+## License
 
 [MIT License](LICENSE) · Project by Kokluk · Development and testing contributions by OpenAI Codex
+
+BedrockLoader is not an official Minecraft product and is not connected to Mojang or Microsoft. Minecraft is a trademark of Microsoft. The Minecraft pictures in the launcher are read from the game installed on your PC and are not distributed with it.

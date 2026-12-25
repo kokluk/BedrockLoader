@@ -13,24 +13,27 @@ public sealed partial class MainForm
     protected override void OnActivated(EventArgs e)
     {
         base.OnActivated(e);
-        if (settings.FollowWindowsTheme && lightMode != EffectiveLightMode())
-        {
-            lightMode = EffectiveLightMode();
-            BuildShellRefresh();
-        }
+        if (ReturnMainGameData()) BeginInvoke(() => ShowPage(currentPage, force: true));
         if (currentPage != "Home") return;
         if (cinnabarMode) RefreshCinnabarButton();
-        else if (minecraftLaunchButton is { IsDisposed: false } button) RefreshMinecraftButton(button);
+        else if (minecraftLaunchButton is { IsDisposed: false } button)
+        {
+            RefreshMinecraftButton(button);
+            if (homeHero?.Controls["version"] is DockButton version) RefreshHomeVersion(version);
+            // The game may have been installed while the launcher was open.
+            if (LauncherArt.Hero == null) _ = LoadShellArtAsync();
+        }
     }
 
     void RefreshMinecraftButton(Button button)
     {
-        button.Text = settings.UseMinecraftPreview && MinecraftInstallation.HasPreview() ? T("Launch Preview", "Önizlemeyi başlat") : MinecraftInstallation.IsInstalled(settings.ContentPath)
-            ? T("Launch Minecraft", "Minecraft'ı başlat") : T("Install Minecraft", "Minecraft'ı yükle");
+        bool ready = settings.UseMinecraftPreview ? MinecraftInstallation.HasPreview() : MinecraftInstallation.IsInstalled(settings.ContentPath);
+        button.Text = ready ? T("PLAY", "OYNA") : T("INSTALL", "YÜKLE");
+        button.AccessibleName = ready ? T("Launch Minecraft", "Minecraft'ı başlat") : T("Install Minecraft", "Minecraft'ı yükle");
     }
 }
 
-internal static class MinecraftInstallation
+internal static partial class MinecraftInstallation
 {
     // Query registrations for this Windows user, not leftover AppData pack folders.
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
@@ -166,6 +169,27 @@ internal static class MinecraftInstallation
         return GetPackagesByPackageFamily(PreviewFamily, ref count, IntPtr.Zero, ref length, IntPtr.Zero) == 122 && count > 0;
     }
 
+    internal static Version? InstalledVersion()
+    {
+        uint count = 0, length = 0;
+        if (GetPackagesByPackageFamily(Families[0], ref count, IntPtr.Zero, ref length, IntPtr.Zero) != 122 ||
+            count is 0 or > 256 || length is 0 or > 65536) return null;
+        IntPtr names = Marshal.AllocHGlobal(checked((int)count * IntPtr.Size)), buffer = Marshal.AllocHGlobal(checked((int)length * 2));
+        try
+        {
+            if (GetPackagesByPackageFamily(Families[0], ref count, names, ref length, buffer) != 0) return null;
+            Version? newest = null;
+            for (int i = 0; i < count; i++)
+            {
+                // Microsoft.MinecraftUWP_1.26.7101.0_x64__8wekyb3d8bbwe
+                string? name = Marshal.PtrToStringUni(Marshal.ReadIntPtr(names, i * IntPtr.Size));
+                if (Version.TryParse(name?.Split('_').ElementAtOrDefault(1), out var version) && (newest == null || version > newest)) newest = version;
+            }
+            return newest;
+        }
+        finally { Marshal.FreeHGlobal(names); Marshal.FreeHGlobal(buffer); }
+    }
+
     internal static bool TryLaunch(string contentPath, bool preview = false)
     {
         var type = Type.GetTypeFromCLSID(new Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C"));
@@ -174,8 +198,9 @@ internal static class MinecraftInstallation
         {
             if (type is not null && (instance = Activator.CreateInstance(type)) is IApplicationActivationManager manager)
                 foreach (string family in preview ? new[] {PreviewFamily} : Families)
-                    if (manager.ActivateApplication(family + "!App", null, 0, out uint processId) >= 0 && processId != 0)
-                        return true;
+                    foreach (string app in new[] { "!Game", "!App" }) // Current and older packages name their entry differently.
+                        if (manager.ActivateApplication(family + app, null, 0, out uint processId) >= 0 && processId != 0)
+                            return true;
         }
         catch (COMException) { }
         finally { if (instance is not null) Marshal.ReleaseComObject(instance); }

@@ -17,14 +17,15 @@ public sealed partial class MainForm
             T("Manage personal WASM mods. Review permissions and enable them in Cinnabar.", "Kişisel WASM modlarını yönet. İzinleri incelemek ve etkinleştirmek için Cinnabar’ı kullan."));
         string root = CinnabarDataRoot();
         string folder = Path.Combine(root, "mods");
+        AddFolderHeadingButton(() => OpenDataFolder(folder));
         var page = new BufferedActionLayout { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
-        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 130));
+        page.RowStyles.Add(new RowStyle(SizeType.Absolute, S(130)));
         page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
+        page.RowStyles.Add(new RowStyle(SizeType.Absolute, S(45)));
         page.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
         var list = new SpacedCheckedListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, CheckOnClick = true, IntegralHeight = false };
         var remove = MakeButton(T("Delete checked", "Seçilenleri sil"), () => { }, 166, "trash");
-        var reveal = new AnimatedActionReveal(remove, 38, 8, height => page.RowStyles[3].Height = height,
+        var reveal = new AnimatedActionReveal(remove, S(38), S(8), height => page.RowStyles[3].Height = height,
             MakeButton(T("Export", "Dışa aktar"), () => ExportMods(folder, list.CheckedItems.OfType<string>().ToArray()), icon: "download"))
             { Dock = DockStyle.Fill };
         var drop = BuildCinnabarDropArea(T("Drop mod files here", "Mod dosyalarını buraya bırak"),
@@ -54,7 +55,7 @@ public sealed partial class MainForm
             Refresh();
         };
         page.Controls.Add(drop, 0, 0);
-        var listCard = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = 20, Padding = new Padding(12), Tag = "card" };
+        var listCard = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = S(20), Padding = new Padding(S(12)), Tag = "card" };
         listCard.Controls.Add(list);
         page.Controls.Add(listCard, 0, 1);
         page.Controls.Add(tools, 0, 2);

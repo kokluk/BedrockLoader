@@ -13,8 +13,10 @@ internal sealed record CatalogMod(string Name, string Description, string Minimu
     public string DefaultVariant { get; init; } = "";
 }
 
+// catalog.json in the mod repository is the only list of mods: what it does not name is not shown.
 internal static class ModCatalog
 {
+    const string RawManifest = "https://raw.githubusercontent.com/kokluk/bedrockmodsrepo/main/catalog.json";
     public const string Repository = "https://github.com/kokluk/bedrockmodsrepo";
     public const string Manifest = "https://api.github.com/repos/kokluk/bedrockmodsrepo/contents/catalog.json";
     public const long MaxDllBytes = 64L * 1024 * 1024;
@@ -83,6 +85,20 @@ internal static class ModCatalog
         return mod with { Download = selected.Download, Sha256 = selected.Sha256, Size = selected.Size, MinimumVersion = selected.Version };
     }
 
+    // Tells which published version a file is: its name, "" for a mod without versions, or null for any other file.
+    internal static string? Identify(CatalogMod mod, string path)
+    {
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            var published = mod.Variants.Count > 0 ? mod.Variants : [new CatalogVariant(mod.MinimumVersion, mod.Download, mod.Sha256, mod.Size)];
+            if (published.All(variant => variant.Size != bytes.Length)) return null;
+            string sha256 = Convert.ToHexString(SHA256.HashData(bytes));
+            return published.FirstOrDefault(variant => variant.Sha256.Equals(sha256, StringComparison.OrdinalIgnoreCase))?.Version;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     static bool BasicHttps(Uri uri) => uri.Scheme == "https" && uri.IsDefaultPort && uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0;
     static bool TrustedDownload(Uri uri) => BasicHttps(uri) &&
         ((uri.Host.Equals("raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase) && uri.AbsolutePath.StartsWith("/kokluk/bedrockmodsrepo/main/", StringComparison.OrdinalIgnoreCase)) ||
@@ -94,8 +110,17 @@ internal static class ModCatalog
     internal static async Task<IReadOnlyList<CatalogMod>> FetchAsync(HttpClient http, CancellationToken token)
     {
         // Read the current file through GitHub's contents API. The raw CDN can
-        // serve stale catalog metadata after a repository edit.
-        using var request = new HttpRequestMessage(HttpMethod.Get, Manifest + "?t=" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        // serve stale catalog metadata after a repository edit, so it only helps out when the API refuses.
+        string manifest;
+        try { manifest = await ReadAsync(http, Manifest + "?t=" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), token); }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests)
+        { manifest = await ReadAsync(http, RawManifest, token); }
+        return Parse(manifest);
+    }
+
+    static async Task<string> ReadAsync(HttpClient http, string address, CancellationToken token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
         request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
         request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
@@ -108,12 +133,12 @@ internal static class ModCatalog
             if (memory.Length + count > 1024 * 1024) throw new InvalidDataException("The mod catalog is too large.");
             memory.Write(buffer, 0, count);
         }
-        return Parse(System.Text.Encoding.UTF8.GetString(memory.ToArray()).TrimStart('\uFEFF'));
+        return System.Text.Encoding.UTF8.GetString(memory.ToArray()).TrimStart('\uFEFF');
     }
 
-    internal static async Task DownloadAsync(HttpClient http, CatalogMod mod, string path, CancellationToken token)
+    internal static async Task DownloadAsync(HttpClient http, CatalogMod mod, string path, CancellationToken token, Action<long>? progress = null)
     {
-        if (!TrustedDownload(mod.Download) || mod.Size <= 0 || mod.Size > MaxDllBytes) throw new InvalidDataException("Invalid mod download.");
+        if (!TrustedDownload(mod.Download) || mod.Size <= 0 || mod.Size > MaxDllBytes || mod.Sha256.Length != 64) throw new InvalidDataException("Invalid mod download.");
         bool created = false;
         try
         {
@@ -132,6 +157,7 @@ internal static class ModCatalog
                     if (total > mod.Size) throw new InvalidDataException("Mod size mismatch.");
                     hash.AppendData(buffer, 0, count);
                     await output.WriteAsync(buffer.AsMemory(0, count), token);
+                    progress?.Invoke(total);
                 }
                 if (total != mod.Size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(mod.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Mod verification failed / Mod doğrulanamadı.");

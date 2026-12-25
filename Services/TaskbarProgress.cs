@@ -19,8 +19,7 @@ public sealed partial class MainForm
 
     ITaskbarList3? taskbar;
 
-    void RefreshDownloadTaskbar()
-    {
+    void RefreshDownloadTaskbar()    {
         if (!IsHandleCreated || IsDisposed) return;
         if (taskbar == null && cinnabarPercent < 0) return;
         try

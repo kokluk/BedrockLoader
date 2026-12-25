@@ -84,9 +84,9 @@ public sealed partial class MainForm
         {
             // Keep the button's native height and screen baseline unchanged.
             // As its parent row grows upward, this bottom anchor compensates.
-            int width = export == null ? ClientSize.Width : Math.Max(1, (ClientSize.Width - 8) / 2);
+            int width = export == null ? ClientSize.Width : Math.Max(1, (ClientSize.Width - S(8)) / 2);
             button.SetBounds(0, ClientSize.Height - buttonHeight, Math.Max(1, width), buttonHeight);
-            export?.SetBounds(width + 8, ClientSize.Height - buttonHeight, Math.Max(1, ClientSize.Width - width - 8), buttonHeight);
+            export?.SetBounds(width + S(8), ClientSize.Height - buttonHeight, Math.Max(1, ClientSize.Width - width - S(8)), buttonHeight);
         }
 
         protected override void OnResize(EventArgs e) { base.OnResize(e); if (button != null) PositionButton(); }

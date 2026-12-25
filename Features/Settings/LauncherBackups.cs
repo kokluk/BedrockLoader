@@ -18,16 +18,16 @@ public sealed partial class MainForm
 
     sealed record PortableSettings(int Format, string Language, string Theme, string MaterialColor, bool Light,
         bool WindowsTheme, bool Tray, bool Glow, bool Animations, bool Advanced, DiscordOptions Discord, List<SavedServer> Servers,
-        BackupParts? Included = null, bool? ClickSounds = null, bool? ShowUsage = null, string? LocalName = null,
-        string? AppIconSymbol = null, int? AppIconColor = null, bool? SquareButtons = null);
+        BackupParts? Included = null, bool? ClickSounds = null, string? LocalName = null,
+        string? AppIconSymbol = null, bool? SquareButtons = null);
 
     PortableSettings SnapshotSettings(BackupParts parts)
     {
         var source = parts.HasFlag(BackupParts.Settings) ? settings : new AppSettings();
         return new(1, source.Language, source.Theme, source.MaterialYouColor, source.LightMode, source.FollowWindowsTheme,
             source.CloseToTray, source.ShinyHomeIcons, source.AnimationsEnabled, source.AdvancedAnimationsEnabled, source.Discord,
-            parts.HasFlag(BackupParts.Servers) ? [.. settings.Servers] : [], parts, source.ClickSounds, source.ShowUsage,
-            NormalizeLocalName(source.LocalName), source.AppIconSymbol, source.AppIconColor, source.SquareButtons);
+            parts.HasFlag(BackupParts.Servers) ? [.. settings.Servers] : [], parts, source.ClickSounds,
+            NormalizeLocalName(source.LocalName), source.AppIconSymbol, source.SquareButtons);
     }
 
     static PortableSettings ReadPortableSettings(Stream stream)
@@ -67,21 +67,16 @@ public sealed partial class MainForm
             settings.MaterialYouColor = saved.MaterialColor;
             settings.LightMode = saved.Light;
             settings.FollowWindowsTheme = saved.WindowsTheme;
-            lightMode = saved.WindowsTheme ? WindowsUsesLightTheme() : saved.Light;
             settings.CloseToTray = saved.Tray;
             settings.ShinyHomeIcons = saved.Glow;
             AnimatedRoundButton.AnimationsEnabled = settings.AnimationsEnabled = saved.Animations;
             AnimatedRoundButton.AdvancedAnimationsEnabled = settings.AdvancedAnimationsEnabled = saved.Advanced;
             settings.Discord = saved.Discord;
-            settings.ClickSounds = saved.ClickSounds ?? settings.ClickSounds;
-            settings.ShowUsage = saved.ShowUsage ?? settings.ShowUsage;
+            clickSoundsEnabled = settings.ClickSounds = saved.ClickSounds ?? settings.ClickSounds;
             if (saved.LocalName != null) settings.LocalName = NormalizeLocalName(saved.LocalName);
             settings.SquareButtons = saved.SquareButtons ?? settings.SquareButtons;
             if (saved.AppIconSymbol != null)
-            {
                 settings.AppIconSymbol = AppIconSymbols.Contains(saved.AppIconSymbol) ? saved.AppIconSymbol : "wolf";
-                settings.AppIconColor = saved.AppIconColor;
-            }
         }
         foreach (var server in parts.HasFlag(BackupParts.Servers) ? saved.Servers : [])
         {

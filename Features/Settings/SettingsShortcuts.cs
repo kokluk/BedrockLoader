@@ -117,17 +117,18 @@ public sealed partial class MainForm
         using var popup = new RoundedPopupForm(Accent)
         {
             Text = title, FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.CenterParent,
-            ShowInTaskbar = false, BackColor = Surface, ForeColor = TextColor, ClientSize = new Size(480, 342),
+            ShowInTaskbar = false, BackColor = Surface, ForeColor = TextColor, ClientSize = new Size(S(480), S(342)),
             AutoScaleMode = AutoScaleMode.Dpi
         };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = folderActions ? 3 : 2, Padding = new Padding(22), BackColor = Surface };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = folderActions ? 3 : 2, Padding = new Padding(S(22)), BackColor = Surface };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, folderActions ? 50 : 57));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, folderActions ? 25 : 43));
         if (folderActions) layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
         popup.Controls.Add(layout);
         void Span(Control control, int row, int height)
         {
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(height)));
+            if (control is Label) { control.Dock = DockStyle.Fill; control.Margin = Padding.Empty; }
             layout.Controls.Add(control, 0, row);
             layout.SetColumnSpan(control, layout.ColumnCount);
         }
@@ -143,7 +144,7 @@ public sealed partial class MainForm
             button.Enabled = choices[i].Enabled;
             if (folderActions)
             {
-                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(46)));
                 var label = MakeLabel(choices[i].Text + (choices[i].Enabled ? "" : T(" · Not installed", " · Kurulu değil")));
                 label.Anchor = AnchorStyles.Left;
                 layout.Controls.Add(label, 0, i + 2);
@@ -158,7 +159,7 @@ public sealed partial class MainForm
             }
             else
             {
-                if (i % 2 == 0) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
+                if (i % 2 == 0) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(54)));
                 layout.Controls.Add(button, i % 2, 2 + i / 2);
             }
         }
@@ -173,7 +174,7 @@ public sealed partial class MainForm
         cancel.Anchor = AnchorStyles.Right;
         Span(cancel, folderActions ? choices.Length + 3 : 2 + (choices.Length + 1) / 2, 44);
         popup.CancelButton = cancel;
-        popup.ClientSize = folderActions ? new Size(620, 432) : new Size(565, 286);
+        popup.ClientSize = folderActions ? new Size(S(620), S(432)) : new Size(S(565), S(286));
         return popup.ShowDialog(this) == DialogResult.OK ? result : -1;
     }
 

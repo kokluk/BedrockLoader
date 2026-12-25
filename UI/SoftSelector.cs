@@ -1,197 +1,250 @@
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
 
 namespace KoklukBedrockModloader;
 
+// Every drop-down of the launcher: the box stays pressed in while its list slides straight down below it,
+// as wide as the box and built from the same bevelled rows.
 public sealed partial class MainForm
 {
-    class ToggleContextMenu : ContextMenuStrip
-    {
-        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public Control? ToggleOwner { get; set; }
-        protected override void OnClosing(ToolStripDropDownClosingEventArgs e)
-        {
-            // WinForms dismisses popups on mouse-down, before the owner's Click.
-            // Keep it open for that one mouse-down so Click can close it once.
-            if (e.CloseReason == ToolStripDropDownCloseReason.AppClicked
-                && (Control.MouseButtons & MouseButtons.Left) != 0
-                && ToggleOwner is { IsDisposed: false, Visible: true } trigger
-                && trigger.RectangleToScreen(trigger.ClientRectangle).Contains(Cursor.Position))
-                e.Cancel = true;
-            base.OnClosing(e);
-        }
-    }
+    // One row of a list. Caption gives the row two lines, like the boxes on the Play page.
+    sealed record MenuEntry(string Text, string? Icon, Action Run, bool Checked = false, string Caption = "",
+        Action<Graphics, Rectangle>? Draw = null, Func<string>? Detail = null, bool Footer = false);
 
-    sealed class SelectorMenu : ToggleContextMenu
+    [System.ComponentModel.DesignerCategory("")]
+    sealed class SelectorMenu : ContextMenuStrip
     {
-        internal static int Radius => LauncherAppearance.SquareButtons ? 6 : 22;
+        const double OpenTime = 150, CloseTime = 100;
+        readonly System.Windows.Forms.Timer motion = new() { Interval = 10 };
+        long startedAt;
+        bool opening, closing, upwards;
+        double shown = 1, startedFrom;
+        Action? afterClose;
+        AnimatedRoundButton? trigger;
+        ThemedScrollPanel? scrolled;
+        int scrolledFrom, scrolledTo;
+
         public SelectorMenu()
         {
             DropShadowEnabled = false;
-            Padding = new Padding(1, 0, 1, 7);
-            reveal.Tick += (_, _) =>
-            {
-                if (Disposing || IsDisposed || !Visible) return;
-                double t = Math.Clamp(System.Diagnostics.Stopwatch.GetElapsedTime(openedAt).TotalMilliseconds / 190, 0, 1);
-                UpdateRegion(closing ? 1 - t : 1 - Math.Pow(1 - t, 3));
-                if (t >= 1)
-                {
-                    reveal.Stop();
-                    if (closing && !IsDisposed && !Disposing && IsHandleCreated) Close();
-                }
-            };
+            ShowImageMargin = ShowCheckMargin = false;
+            Padding = new Padding(1);
+            motion.Tick += (_, _) => Advance();
         }
 
-        protected override void Dispose(bool disposing)
+        // Rows are laid out against this colour, which is the face of the box that opened the list.
+        internal void Open(MainForm owner, AnimatedRoundButton box, Color face, Font font, IEnumerable<MenuEntry> entries)
         {
-            if (disposing)
+            trigger = box;
+            Items.Clear();
+            Renderer = new SelectorMenuRenderer();
+            BackColor = face; ForeColor = owner.TextColor; Font = font;
+            var choices = entries.ToArray();
+            int width = Math.Max(box.Width, choices.Select(choice => TextRenderer.MeasureText(choice.Text, font).Width + S(76)).DefaultIfEmpty(0).Max());
+            MinimumSize = MaximumSize = Size.Empty;
+            foreach (var choice in choices)
             {
-                afterClose = null;
-                reveal.Stop();
-                reveal.Dispose();
+                int row = choice.Caption.Length > 0 ? S(46) : S(38);
+                var item = new ToolStripMenuItem(choice.Text) { AutoSize = false, Size = new Size(width - 2, row), Checked = choice.Checked, Margin = Padding.Empty, Tag = choice };
+                item.Click += (_, _) => { PlayClick(ClickSound.Tab); SelectAndClose(choice.Run); };
+                Items.Add(item);
             }
-            base.Dispose(disposing);
+            int height = GetPreferredSize(Size.Empty).Height;
+            var screen = Screen.FromControl(box).WorkingArea;
+            var corner = box.PointToScreen(Point.Empty);
+            int below = screen.Bottom - corner.Y - box.Height, above = corner.Y - screen.Top;
+            // A box near the bottom of a page makes room for its list by scrolling the page.
+            scrolled = null;
+            if (height > below && Ancestor(box) is { } panel)
+            {
+                scrolledFrom = panel.Offset;
+                below += panel.ScrollBy(height - below);
+                scrolledTo = panel.Offset;
+                if (scrolledTo != scrolledFrom) { scrolled = panel; panel.Update(); }
+                corner = box.PointToScreen(Point.Empty);
+                above = corner.Y - screen.Top;
+            }
+            upwards = height > below && above > below;
+            int room = Math.Min(height, Math.Max(S(80), upwards ? above : below));
+            MinimumSize = new Size(width, 0);
+            MaximumSize = new Size(width, room);
+            shown = AnimatedRoundButton.ReducedMotion ? 1 : 0;
+            opening = true;
+            box.Held = true;
+            Show(box, new Point(0, upwards ? -room : box.Height));
+            opening = false;
+            if (shown < 1) Begin(close: false);
+            Items.OfType<ToolStripMenuItem>().FirstOrDefault(item => item.Checked)?.Select();
         }
-        readonly System.Windows.Forms.Timer reveal = new() { Interval = 15 };
-        long openedAt;
-        bool closing;
-        Action? afterClose;
-        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public bool RevealFromBottom { get; init; }
 
-        public void SelectAndClose(Action action)
+        static ThemedScrollPanel? Ancestor(Control control)
+        {
+            for (var parent = control.Parent; parent != null; parent = parent.Parent)
+                if (parent is ThemedScrollPanel panel) return panel;
+            return null;
+        }
+
+        void Begin(bool close)
+        {
+            closing = close;
+            startedFrom = shown;
+            startedAt = Stopwatch.GetTimestamp();
+            motion.Start();
+        }
+
+        void Advance()
+        {
+            if (Disposing || IsDisposed || !Visible) { motion.Stop(); return; }
+            double t = Math.Clamp(Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds / (closing ? CloseTime : OpenTime), 0, 1);
+            shown = closing ? startedFrom * (1 - t) : startedFrom + (1 - startedFrom) * (1 - (1 - t) * (1 - t));
+            Cut();
+            if (t < 1) return;
+            motion.Stop();
+            if (closing && IsHandleCreated) Close();
+        }
+
+        // Moves in whole blocks instead of single pixels, like everything else in the game.
+        void Cut()
+        {
+            if (Width < 2 || Height < 2) return;
+            int block = S(4), height = Math.Clamp((int)Math.Ceiling(Height * shown / block) * block, 1, Height);
+            var previous = Region;
+            Region = height == Height ? null : new Region(new Rectangle(0, upwards ? Height - height : 0, Width, height));
+            previous?.Dispose();
+        }
+
+        internal void SelectAndClose(Action action)
         {
             if (Visible) afterClose = action;
-            else QueueSelection(action);
+            else Queue(action);
         }
 
-        void QueueSelection(Action action)
+        void Queue(Action action)
         {
-            if (ToggleOwner is { IsHandleCreated: true, IsDisposed: false, Disposing: false } trigger)
-                trigger.BeginInvoke(() => { if (!IsDisposed && !trigger.IsDisposed) action(); });
-        }
-
-        public void CloseFromHeader(Action action)
-        {
-            if (closing) return;
-            SelectAndClose(action);
-            if (Visible) Close();
-        }
-
-        protected override void OnOpened(EventArgs e)
-        {
-            base.OnOpened(e);
-            if (AnimatedRoundButton.ReducedMotion) { UpdateRegion(1); return; }
-            openedAt = System.Diagnostics.Stopwatch.GetTimestamp();
-            UpdateRegion(0);
-            reveal.Start();
-        }
-
-        protected override void OnClosed(ToolStripDropDownClosedEventArgs e)
-        {
-            closing = false;
-            var action = afterClose;
-            afterClose = null;
-            if (!Disposing && !IsDisposed)
-            {
-                reveal.Stop();
-                UpdateRegion(1);
-            }
-            base.OnClosed(e);
-            if (action != null) QueueSelection(action);
-        }
-
-        protected override void OnClosing(ToolStripDropDownClosingEventArgs e)
-        {
-            base.OnClosing(e);
-            if (Disposing || IsDisposed || e.Cancel || closing || AnimatedRoundButton.ReducedMotion ||
-                e.CloseReason is not (ToolStripDropDownCloseReason.ItemClicked or ToolStripDropDownCloseReason.CloseCalled or ToolStripDropDownCloseReason.Keyboard or ToolStripDropDownCloseReason.AppClicked)) return;
-            e.Cancel = true;
-            closing = true;
-            openedAt = System.Diagnostics.Stopwatch.GetTimestamp();
-            reveal.Start();
+            if (trigger is { IsHandleCreated: true, IsDisposed: false, Disposing: false } box)
+                box.BeginInvoke(() => { if (!IsDisposed && !box.IsDisposed) action(); });
         }
 
         protected override void OnSizeChanged(EventArgs e)
         {
             base.OnSizeChanged(e);
-            UpdateRegion(1);
+            Cut();
         }
 
-        void UpdateRegion(double amount)
+        protected override void OnClosing(ToolStripDropDownClosingEventArgs e)
         {
-            if (Width < 2 || Height < 2) return;
-            int initialHeight = Math.Min(closing ? 2 : 42, Height);
-            int height = initialHeight + (int)Math.Round((Height - initialHeight) * amount);
-            int width = Math.Max(2, (int)Math.Round(Width * (.92 + .08 * amount)));
-            using var path = RoundedPath(new Rectangle((Width - width) / 2, RevealFromBottom ? Height - height : 0, width, height),
-                Math.Min(Radius, height / 2));
-            var previous = Region;
-            Region = new Region(path);
-            previous?.Dispose();
+            // WinForms dismisses the list on mouse-down, before the Click of the box. Keep it open for that one press, so the Click can close it once.
+            if (e.CloseReason == ToolStripDropDownCloseReason.AppClicked && (MouseButtons & MouseButtons.Left) != 0
+                && trigger is { IsDisposed: false, Visible: true } box && box.RectangleToScreen(box.ClientRectangle).Contains(Cursor.Position))
+                e.Cancel = true;
+            base.OnClosing(e);
+            if (Disposing || IsDisposed || e.Cancel || opening || AnimatedRoundButton.ReducedMotion || closing && shown <= 0 ||
+                e.CloseReason is ToolStripDropDownCloseReason.AppFocusChange) return;
+            e.Cancel = true;
+            if (!closing) Begin(close: true);
+        }
+
+        protected override void OnClosed(ToolStripDropDownClosedEventArgs e)
+        {
+            motion.Stop();
+            closing = false;
+            var action = afterClose;
+            afterClose = null;
+            base.OnClosed(e);
+            if (trigger is { IsDisposed: false } box) box.Held = false;
+            if (scrolled is { IsDisposed: false } panel && action == null && panel.Offset == scrolledTo) panel.ScrollBy(scrolledFrom - scrolledTo);
+            scrolled = null;
+            if (action != null) Queue(action);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { afterClose = null; motion.Dispose(); }
+            base.Dispose(disposing);
         }
     }
 
-    sealed class SelectorMenuRenderer(MainForm owner) : ToolStripProfessionalRenderer
+    sealed class SelectorMenuRenderer : ToolStripRenderer
     {
-        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) => e.Graphics.Clear(owner.SurfaceAlt);
-        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
+        const TextFormatFlags Line = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) => e.Graphics.Clear(e.ToolStrip.BackColor);
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) { }
+
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
         {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var path = RoundedPath(new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1), SelectorMenu.Radius);
-            using var pen = new Pen(MixColors(owner.SurfaceAlt, owner.Accent, 0.6), 1);
-            e.Graphics.DrawPath(pen, path);
+            using var edge = new Pen(Color.FromArgb(10, 10, 10));
+            e.Graphics.DrawRectangle(edge, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
         }
+
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
-            bool header = e.Item.Tag is string;
-            if (!header && (e.Item.Selected || e.Item is ToolStripMenuItem { Checked: true }))
+            var g = e.Graphics;
+            bool chosen = e.Item is ToolStripMenuItem { Checked: true }, footer = e.Item.Tag is MenuEntry { Footer: true };
+            var face = e.Item.Owner!.BackColor;
+            if (footer) face = MixColors(face, Color.Black, .22);
+            if (e.Item.Selected) face = MixColors(face, Color.White, e.Item.Pressed ? .04 : .11);
+            int width = e.Item.Width, height = e.Item.Height;
+            g.SmoothingMode = SmoothingMode.None;
+            void Fill(Color color, int x, int y, int w, int h)
             {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using var path = RoundedPath(new Rectangle(6, 2, Math.Max(1, e.Item.Width - 12), e.Item.Height - 4), LauncherAppearance.SquareButtons ? 4 : 12);
-                using var fill = new SolidBrush(MixColors(owner.SurfaceAlt, owner.Accent, e.Item.Selected ? 0.22 : 0.13));
-                e.Graphics.FillPath(fill, path);
+                using var brush = new SolidBrush(color);
+                g.FillRectangle(brush, x, y, w, h);
             }
-            if (header)
-            {
-                using var pen = new Pen(MixColors(owner.SurfaceAlt, owner.TextColor, 0.12));
-                e.Graphics.DrawLine(pen, 14, e.Item.Height - 1, e.Item.Width - 14, e.Item.Height - 1);
-            }
+            Fill(face, 0, 0, width, height);
+            Fill(MixColors(face, Color.White, .10), 0, 0, width, 1);
+            Fill(MixColors(face, Color.Black, .45), 0, height - S(2), width, S(2));
+            if (chosen) Fill(PlayGreen, 0, 0, S(4), height - S(2));
+            if (footer) Fill(Color.FromArgb(10, 10, 10), 0, 0, width, 1);
         }
+
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            string? icon = (e.Item.Tag as SelectorItemIcon)?.Key;
-            int left = icon == null ? 14 : 38;
-            if (icon != null) SoftIcons.Draw(e.Graphics, icon, new RectangleF(14, (e.Item.Height - 17) / 2f, 17, 17), owner.Accent);
-            int reserved = e.Item.Tag is SelectorDetail ? 118 : 40;
-            if (e.Item.Tag is SelectorDetail detail)
-                TextRenderer.DrawText(e.Graphics, detail.Read(), e.TextFont, new Rectangle(e.Item.Width - reserved, 0, reserved - 40, e.Item.Height),
-                    owner.lightMode ? Color.DarkGreen : Color.LightGreen, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
-            TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont,
-                new Rectangle(left, 0, Math.Max(0, e.Item.Width - left - reserved), e.Item.Height), owner.TextColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            if (e.Item.Tag is string)
+            if (e.Item.Tag is not MenuEntry entry) return;
+            var g = e.Graphics;
+            var ink = e.Item.ForeColor;
+            var soft = MixColors(e.Item.Owner!.BackColor, ink, .68);
+            int height = e.Item.Height - S(2), left = S(13), right = e.Item.Width - S(12), icon = entry.Caption.Length > 0 ? S(26) : S(18);
+            if (entry.Draw != null || entry.Icon != null)
             {
-                using var pen = new Pen(owner.TextColor, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-                float x = e.Item.Width - 24, y = e.Item.Height / 2f;
-                e.Graphics.DrawLines(pen, new[] { new PointF(x - 4, y + 2), new PointF(x, y - 2), new PointF(x + 4, y + 2) });
+                var area = new Rectangle(left, (height - icon) / 2, icon, icon);
+                if (entry.Draw != null) entry.Draw(g, area);
+                else SoftIcons.Draw(g, entry.Icon!, area, ink, true);
+                left += icon + S(10);
             }
-            else if (e.Item is ToolStripMenuItem { Checked: true })
-                SoftIcons.Draw(e.Graphics, "check-mark", new RectangleF(e.Item.Width - 34, (e.Item.Height - 18) / 2f, 18, 18), owner.Accent);
+            if (entry.Checked)
+            {
+                SoftIcons.Draw(g, "check-mark", new RectangleF(right - S(17), (height - S(17)) / 2f, S(17), S(17)), LightGreen);
+                right -= S(24);
+            }
+            if (entry.Detail != null)
+            {
+                int room = S(76);
+                TextRenderer.DrawText(g, entry.Detail(), e.TextFont, new Rectangle(right - room, 0, room, height), LightGreen, Line | TextFormatFlags.Right);
+                right -= room;
+            }
+            int width = Math.Max(0, right - left);
+            if (entry.Caption.Length == 0) TextRenderer.DrawText(g, entry.Text, e.TextFont, new Rectangle(left, 0, width, height), ink, Line);
+            else
+            {
+                TextRenderer.DrawText(g, entry.Text, LauncherFont.Shared(9, FontStyle.Bold), new Rectangle(left, height / 2 - S(17), width, S(18)), ink, Line);
+                TextRenderer.DrawText(g, entry.Caption, LauncherFont.Shared(8), new Rectangle(left, height / 2, width, S(16)), soft, Line);
+            }
         }
     }
 
-    sealed record SelectorDetail(Func<string> Read);
-
-    sealed record SelectorItemIcon(string Key);
+    void AttachMenu(AnimatedRoundButton trigger, SelectorMenu menu, Color face, Func<IEnumerable<MenuEntry>> entries) =>
+        trigger.Click += (_, _) =>
+        {
+            if (menu.Visible) menu.Close();
+            else menu.Open(this, trigger, face, LauncherFont.Shared(9.5f), entries());
+        };
 
     // A painted selector avoids the system ComboBox's unthemed arrow surface.
     sealed class SoftSelector : AnimatedRoundButton
     {
         readonly MainForm owner;
-        readonly SelectorMenu menu = new() { ShowImageMargin = false, ShowCheckMargin = false };
+        readonly SelectorMenu menu = new();
         int selectedIndex = -1;
         public List<object> Items { get; } = new();
         public event EventHandler? SelectedIndexChanged;
@@ -219,33 +272,15 @@ public sealed partial class MainForm
         {
             this.owner = owner;
             AccessibleRole = AccessibleRole.ComboBox;
-            menu.ToggleOwner = this;
-            menu.Opened += (_, _) => Invalidate();
-            menu.Closed += (_, _) => Invalidate();
-            menu.Renderer = new SelectorMenuRenderer(owner);
         }
         protected override void OnClick(EventArgs e)
         {
             base.OnClick(e);
             if (menu.Visible) { menu.Close(); return; }
-            menu.Items.Clear(); menu.BackColor = owner.SurfaceAlt; menu.ForeColor = owner.TextColor; menu.Font = Font;
-            menu.MinimumSize = new Size(Width, 0);
-            menu.MaximumSize = new Size(Width, 0);
-            var header = new ToolStripMenuItem(Text) { Tag = "selector-header", AutoSize = false, Size = new Size(Math.Max(Width - 2, 120), Height) };
-            header.Click += (_, _) => menu.CloseFromHeader(() => { if (!IsDisposed) Focus(); });
-            menu.Items.Add(header);
-            for (int i = 0; i < Items.Count; i++)
-            {
-                int index = i;
-                var item = new ToolStripMenuItem(Items[i].ToString()) { AutoSize = false, Size = new Size(Math.Max(Width - 2, 120), 38), Checked = i == selectedIndex };
-                if (ItemIcons is { } icons && i < icons.Length) item.Tag = new SelectorItemIcon(icons[i]);
-                if (ItemDetail is { } detail) item.Tag = new SelectorDetail(() => detail(index));
-                item.Click += (_, _) => menu.SelectAndClose(() => { if (!IsDisposed) { Focus(); SelectedIndex = index; } });
-                menu.Items.Add(item);
-            }
-            // The selected header and options share one surface over the trigger.
-            menu.Show(this, Point.Empty);
-            if (selectedIndex >= 0) menu.Items[selectedIndex + 1].Select();
+            menu.Open(owner, this, BackColor, Font, Items.Select((value, index) => new MenuEntry(value.ToString() ?? "",
+                ItemIcons is { } icons && index < icons.Length ? icons[index] : null,
+                () => { if (!IsDisposed) { Focus(); SelectedIndex = index; } }, index == selectedIndex,
+                Detail: ItemDetail is { } detail ? () => detail(index) : null)));
         }
         protected override void OnKeyDown(KeyEventArgs e)
         {
@@ -261,14 +296,7 @@ public sealed partial class MainForm
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(ForeColor, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-            float x = Width - 24, y = Height / 2f;
-            float direction = menu.Visible ? -1 : 1;
-            var state = e.Graphics.Save();
-            ApplyIconMotion(e.Graphics, new RectangleF(x - 8, y - 8, 16, 16));
-            e.Graphics.DrawLines(pen, new[] { new PointF(x - 4, y - 2 * direction), new PointF(x, y + 2 * direction), new PointF(x + 4, y - 2 * direction) });
-            e.Graphics.Restore(state);
+            DrawChevron(e.Graphics, Width - S(20), Height / 2f + FaceOffset, ForeColor, OpenAmount);
         }
         protected override void Dispose(bool disposing) { if (disposing) menu.Dispose(); base.Dispose(disposing); }
     }

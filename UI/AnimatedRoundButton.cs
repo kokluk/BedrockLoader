@@ -15,7 +15,6 @@ public sealed partial class MainForm
         bool hovered, pressed;
         double hoverAmount, pressAmount, focusAmount, pulse = 1;
         double compression, compressionVelocity;
-        Point pulseOrigin;
         Color paintedBackground;
         static readonly bool reducedMotion = ReadReducedMotion();
         internal static bool AnimationsEnabled { get; set; } = true;
@@ -46,7 +45,7 @@ public sealed partial class MainForm
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public double RevealTextAmount { get => revealTextAmount; set { revealTextAmount = Math.Clamp(value, 0, 1); Invalidate(); } }
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public int CornerRadius { get; set; } = 18;
+        public int CornerRadius { get; set; } = S(18);
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Color FocusBorderColor { get; set; } = Color.Empty;
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -55,7 +54,21 @@ public sealed partial class MainForm
         public bool MonochromeIcon { get; set; }
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool Outline { get; set; }
+        // While its list is open, a box stays pressed in and its arrow points up.
+        bool held;
+        double openAmount;
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal bool Held { get => held; set { if (held == value) return; held = value; Animate(); } }
+        protected double OpenAmount => openAmount;
         protected double HoverAmount => hoverAmount;
+        protected double FocusAmount => focusAmount;
+        protected int PressDepth => PressShift;
+        protected double PressAmount => pressAmount;
+        protected Color Pressed(Color face) => Blend(face, Color.Black, .22 * pressAmount);
+        protected virtual ClickSound Sound => ClickSound.Button;
+        // A quick click still shows the whole press, like the buttons in the game.
+        static readonly long MinimumPress = Stopwatch.Frequency * 90 / 1000;
+        long pressedAt, holdUntil;
 
         [DllImport("user32.dll")]
         static extern bool SystemParametersInfo(uint action, uint parameter, ref int value, uint flags);
@@ -107,15 +120,17 @@ public sealed partial class MainForm
             double dt = Math.Clamp((now - lastFrame) / (double)Stopwatch.Frequency, 0, 0.05);
             lastFrame = now;
             bool instant = ReducedMotion;
+            bool holding = now < holdUntil, down = (pressed || holding || held) && Enabled;
             double smooth = instant ? 1 : 1 - Math.Exp(-dt * 22);
+            openAmount = Approach(openAmount, held ? 1 : 0, smooth);
             hoverAmount = Approach(hoverAmount, hovered && Enabled ? 1 : 0, smooth);
-            pressAmount = Approach(pressAmount, pressed && Enabled ? 1 : 0, instant ? 1 : 1 - Math.Exp(-dt * 32));
+            pressAmount = Approach(pressAmount, down ? 1 : 0, instant ? 1 : 1 - Math.Exp(-dt * 45));
             double focusTarget = Focused && Enabled && (!pointerFocus || pointerOutline) ? 1 : 0;
             focusAmount = Approach(focusAmount, focusTarget, smooth);
             paintedBackground = Blend(paintedBackground, BackColor, smooth);
             pulse = instant ? 1 : Math.Min(1, pulse + dt / 0.28);
             // A damped spring gives a small rebound without changing layout bounds.
-            double target = pressed && Enabled && !instant ? 1 : 0;
+            double target = down && !instant ? 1 : 0;
             if (instant) { compression = 0; compressionVelocity = 0; }
             else
             {
@@ -123,7 +138,7 @@ public sealed partial class MainForm
                 double step = dt / steps;
                 for (int i = 0; i < steps; i++)
                 {
-                    compressionVelocity += ((target - compression) * 620 - compressionVelocity * 29) * step;
+                    compressionVelocity += ((target - compression) * 1100 - compressionVelocity * 40) * step;
                     compression += compressionVelocity * step;
                 }
                 if (Math.Abs(compression - target) < 0.002 && Math.Abs(compressionVelocity) < 0.025)
@@ -131,14 +146,14 @@ public sealed partial class MainForm
             }
             bool extra = AdvanceExtraMotion(smooth);
             Invalidate();
-            if (!extra && hoverAmount == (hovered && Enabled ? 1 : 0) && pressAmount == (pressed && Enabled ? 1 : 0)
+            if (!extra && !holding && openAmount == (held ? 1 : 0) && hoverAmount == (hovered && Enabled ? 1 : 0) && pressAmount == (down ? 1 : 0)
                 && focusAmount == focusTarget && compression == target && compressionVelocity == 0
                 && paintedBackground.ToArgb() == BackColor.ToArgb() && pulse == 1)
                 motionTimer.Stop();
         }
 
-        protected void BeginPulse(Point point) { pulseOrigin = point; pulse = ReducedMotion ? 1 : 0; Animate(); }
-        protected override void OnClick(EventArgs e) { PlayClick(this); base.OnClick(e); }
+        protected void BeginPulse() { pulse = ReducedMotion ? 1 : 0; Animate(); }
+        protected override void OnClick(EventArgs e) { PlayClick(Sound); base.OnClick(e); }
         protected override void OnMouseEnter(EventArgs e) { hovered = true; Animate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hovered = false; pressed = false; Animate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs e)
@@ -146,15 +161,16 @@ public sealed partial class MainForm
             if (e.Button == MouseButtons.Left)
             {
                 pointerDown = pointerFocus = pointerOutline = pressed = true;
+                pressedAt = Stopwatch.GetTimestamp(); holdUntil = 0;
                 mouseOutlineTimer?.Stop();
                 if (!ReducedMotion) compressionVelocity = Math.Min(18, compressionVelocity + 9);
-                BeginPulse(e.Location);
+                BeginPulse();
             }
             base.OnMouseDown(e);
         }
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            if (pressed && !ReducedMotion) { compression = Math.Max(compression, 0.55); compressionVelocity = Math.Min(compressionVelocity, 0); }
+            if (pressed) holdUntil = pressedAt + MinimumPress;
             if (e.Button == MouseButtons.Left) ReleasePointerOutline();
             pressed = false; Animate(); base.OnMouseUp(e);
         }
@@ -185,7 +201,7 @@ public sealed partial class MainForm
         {
             pointerFocus = false;
             Animate();
-            if (e.KeyCode == Keys.Space && !pressed) { pressed = true; BeginPulse(new Point(Width / 2, Height / 2)); }
+            if (e.KeyCode == Keys.Space && !pressed) { pressed = true; BeginPulse(); }
             base.OnKeyDown(e);
         }
         protected override void OnKeyUp(KeyEventArgs e) { if (e.KeyCode == Keys.Space) pressed = false; Animate(); base.OnKeyUp(e); }
@@ -197,7 +213,7 @@ public sealed partial class MainForm
             Animate();
             base.OnLostFocus(e);
         }
-        protected override void OnEnabledChanged(EventArgs e) { if (!Enabled) { pressed = false; hovered = false; } Animate(); base.OnEnabledChanged(e); }
+        protected override void OnEnabledChanged(EventArgs e) { if (!Enabled) { pressed = false; hovered = false; holdUntil = 0; } Animate(); base.OnEnabledChanged(e); }
         protected override void OnBackColorChanged(EventArgs e)
         {
             base.OnBackColorChanged(e);
@@ -211,14 +227,12 @@ public sealed partial class MainForm
             base.Dispose(disposing);
         }
 
-        protected void ApplyContentMotion(Graphics graphics)
-        {
-            float amount = (float)Math.Clamp(compression, -0.25, 1.2);
-            graphics.TranslateTransform(Width / 2f, Height / 2f + amount * 1.3f);
-            graphics.ScaleTransform(1 - amount * 0.035f, 1 - amount * 0.075f);
-            graphics.TranslateTransform(-Width / 2f, -Height / 2f);
-        }
+        // Height of the darker edge below the face. The button sinks into it while pressed.
+        int Skirt => this is MaterialColorButton ? 0 : Height >= S(44) ? S(4) : S(3);
+        int PressShift => (int)Math.Round(Math.Clamp(ReducedMotion ? pressAmount : compression, 0, 1) * Skirt);
+        protected float FaceOffset => PressShift - Skirt / 2f;
 
+        protected void ApplyContentMotion(Graphics graphics) => graphics.TranslateTransform(0, FaceOffset);
         protected void ApplyIconMotion(Graphics graphics, RectangleF bounds)
         {
             if (ReducedMotion || !AdvancedAnimationsEnabled) return;
@@ -231,79 +245,88 @@ public sealed partial class MainForm
             graphics.TranslateTransform(-x, -y);
         }
 
+        // The square bevelled surface shared by every control of the launcher.
+        internal static void PaintBevel(Graphics graphics, Rectangle bounds, Color face, int skirt)
+        {
+            if (bounds.Width < 4 || bounds.Height < 4) return;
+            var state = graphics.Save();
+            graphics.SmoothingMode = SmoothingMode.None;
+            graphics.PixelOffsetMode = PixelOffsetMode.None;
+            void Fill(Color color, int x, int y, int width, int height)
+            {
+                using var brush = new SolidBrush(color);
+                graphics.FillRectangle(brush, x, y, width, height);
+            }
+            int left = bounds.X + 1, top = bounds.Y + 1, inner = bounds.Width - 2, faceHeight = bounds.Height - 2 - skirt;
+            Fill(Color.FromArgb(10, 10, 10), bounds.X, bounds.Y, bounds.Width, bounds.Height);
+            Fill(face, left, top, inner, faceHeight);
+            var side = Blend(face, Color.White, .09);
+            Fill(side, left, top, 1, faceHeight);
+            Fill(side, left + inner - 1, top, 1, faceHeight);
+            Fill(Blend(face, Color.White, .20), left, top, inner, bounds.Height >= S(44) ? 2 : 1);
+            if (skirt > 0) Fill(Blend(face, Color.Black, .45), left, top + faceHeight, inner, skirt);
+            graphics.Restore(state);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.Clear(Parent?.BackColor ?? SystemColors.Control);
+            var g = e.Graphics;
+            var backdrop = Parent?.BackColor ?? SystemColors.Control;
+            g.Clear(backdrop);
             if (revealAmount <= 0.005) return;
-            float amount = (float)Math.Clamp(compression, -0.25, 1.2);
-            float insetX = Math.Max(0.5f, 1 + amount * 2.5f), insetY = Math.Max(0.5f, 1 + amount * 1.2f);
-            float shapeWidth = Math.Min(Width - 1, (Width - insetX * 2) * (float)(0.90 + 0.10 * revealExpansion));
-            float shapeHeight = Math.Min(Height - 1, (Height - insetY * 2) * (float)(0.60 + 0.40 * revealExpansion));
-            float shapeRadius = this is MaterialColorButton ? Math.Max(4, CornerRadius - amount * 6)
-                : LauncherAppearance.SquareButtons ? 4 : Math.Min(18, Math.Max(4, Height / 2f - amount * 6));
-            using var path = SoftIcons.Round((Width - shapeWidth) / 2, (Height - shapeHeight) / 2,
-                Math.Max(1, shapeWidth), Math.Max(1, shapeHeight),
-                shapeRadius);
-            var color = Blend(paintedBackground, ControlPaint.Light(paintedBackground, 0.14f), hoverAmount);
-            color = Blend(color, Blend(paintedBackground, ForeColor, .12), pressAmount);
-            color = Blend(Parent?.BackColor ?? BackColor, color, revealAmount);
-            using (var brush = new SolidBrush(color)) g.FillPath(brush, path);
-            if (shineStrength > 0)
+            int shift = PressShift, skirt = Skirt;
+            int shapeWidth = Math.Min(Width, (int)Math.Round(Width * (0.90 + 0.10 * Math.Min(1, revealExpansion))));
+            int shapeHeight = Math.Min(Height, (int)Math.Round(Height * (0.60 + 0.40 * Math.Min(1, revealExpansion))));
+            var shape = new Rectangle((Width - shapeWidth) / 2, (Height - shapeHeight) / 2 + shift, shapeWidth, shapeHeight - shift);
+            var face = Blend(paintedBackground, Blend(paintedBackground, Color.White, .10), hoverAmount);
+            face = Blend(face, Blend(paintedBackground, Color.Black, .22), pressAmount);
+            if (!Enabled && !HasRevealAnimation) face = Blend(face, backdrop, .55);
+            face = Blend(backdrop, face, revealAmount);
+            PaintBevel(g, shape, face, skirt - shift);
+            if (shineStrength > 0 && Enabled && shape.Width > S(4) && shape.Height > skirt + S(4))
             {
                 const float radius = 105;
                 using var glow = new GraphicsPath();
                 glow.AddEllipse(shinePoint.X - radius, shinePoint.Y - radius, radius * 2, radius * 2);
                 using var highlight = new PathGradientBrush(glow)
                 {
-                    CenterColor = Color.FromArgb((int)(48 * shineStrength * (1 - .8 * pressAmount)), Color.White),
+                    CenterColor = Color.FromArgb((int)(34 * shineStrength * (1 - .8 * pressAmount)), Color.White),
                     SurroundColors = [Color.FromArgb(0, Color.White)]
                 };
                 var clip = g.Save();
-                g.SetClip(glow);
-                g.FillPath(highlight, path);
+                g.SetClip(new Rectangle(shape.X + 1, shape.Y + 1, shape.Width - 2, shape.Height - 2 - (skirt - shift)));
+                g.FillPath(highlight, glow);
                 g.Restore(clip);
-            }
-            if (pulse < 1 && Enabled)
-            {
-                var state = g.Save(); g.SetClip(path);
-                float radius = (float)(Math.Sqrt(Width * (double)Width + Height * (double)Height) * (1 - Math.Pow(1 - pulse, 3)));
-                using var pulseBrush = new SolidBrush(Color.FromArgb((int)(24 * Math.Pow(1 - pulse, 1.5)), ForeColor));
-                g.FillEllipse(pulseBrush, pulseOrigin.X - radius, pulseOrigin.Y - radius, radius * 2, radius * 2); g.Restore(state);
             }
             if (Outline || focusAmount > 0)
             {
-                int opacity = Math.Max(Outline ? 100 : 0, (int)(200 * focusAmount));
-                using var pen = new Pen(Color.FromArgb(opacity, FocusBorderColor.IsEmpty ? ForeColor : FocusBorderColor), 1.2f);
-                g.DrawPath(pen, path);
+                int opacity = Math.Max(Outline ? 60 : 0, (int)(225 * focusAmount));
+                using var pen = new Pen(Color.FromArgb(opacity, focusAmount > 0 ? Color.White : FocusBorderColor.IsEmpty ? ForeColor : FocusBorderColor));
+                g.DrawRectangle(pen, shape.X + 1, shape.Y + 1, shape.Width - 3, Math.Max(1, shape.Height - 3 - (skirt - shift)));
             }
-            var textRect = ClientRectangle;
-            if (this is SymbolButton && Text.Length > 0) textRect.Width = Math.Max(0, Width - 34);
-            if (this is SoftSelector) { textRect.X += 14; textRect.Width -= 52; }
-            if (this is NavIconButton) { textRect.X += 42; textRect.Width -= 46; }
+            var textRect = new Rectangle(0, shape.Y, Width, Math.Max(1, shape.Height - (skirt - shift)));
+            if (this is SymbolButton && Text.Length > 0) textRect.Width = Math.Max(0, Width - Ui.S(34));
+            if (this is SoftSelector) { textRect.X += S(14); textRect.Width -= S(52); }
             else if (LeadingIcon != null)
             {
-                int size = Height >= 48 ? 24 : 18;
+                int size = Height >= S(48) ? S(24) : S(18);
                 int textWidth = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width;
-                int x = Math.Max(10, (Width - textWidth - size - 8) / 2);
+                int x = Math.Max(S(10), (Width - textWidth - size - S(8)) / 2);
                 var iconState = g.Save(); ApplyContentMotion(g);
-                var iconColor = MonochromeIcon && FindForm() is MainForm owner
-                    ? owner.lightMode ? Color.Black : Color.White : ForeColor;
                 var bounds = new RectangleF(x, (Height - size) / 2f, size, size);
                 ApplyIconMotion(g, bounds);
-                SoftIcons.Draw(g, LeadingIcon, bounds, iconColor, !MonochromeIcon);
+                SoftIcons.Draw(g, LeadingIcon, bounds, Enabled ? ForeColor : Blend(face, ForeColor, .45), !MonochromeIcon);
                 g.Restore(iconState);
-                textRect.X = x + size + 8; textRect.Width = Math.Max(0, Width - textRect.X - 10);
+                textRect.X = x + size + S(8); textRect.Width = Math.Max(0, Width - textRect.X - S(10));
             }
-            // Rasterize glyphs on a fixed pixel grid: spring-scale only the shape
-            // and icons, never the text, so ClearType does not shimmer each frame.
+            // Text stays on the fixed pixel grid, so ClearType does not shimmer while the button moves.
             double textVisibility = HasRevealAnimation ? revealTextAmount : revealAmount;
-            var textColor = Blend(color,
-                Enabled || HasRevealAnimation ? ForeColor : Blend(BackColor, ForeColor, 0.45),
+            var textColor = Blend(face,
+                Enabled || HasRevealAnimation ? ForeColor : Blend(face, ForeColor, 0.45),
                 textVisibility);
             if (textVisibility > 0.005)
                 TextRenderer.DrawText(g, Text, Font, textRect, textColor,
-                    (this is NavIconButton || this is SoftSelector || LeadingIcon != null ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter)
+                    (this is SoftSelector || LeadingIcon != null ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter)
                     | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
         }
     }

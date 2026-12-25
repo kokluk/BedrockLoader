@@ -17,7 +17,7 @@ public sealed partial class MainForm
         serversView = page;
         var grid = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, Tag = "page" };
-        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 47, Tag = "page" };
+        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = S(47), Tag = "page" };
         page.Controls.Add(grid);
         page.Controls.Add(toolbar);
         contentHost.Controls.Add(page);
@@ -25,13 +25,13 @@ public sealed partial class MainForm
         CancellationTokenSource? refresh = null;
         page.Disposed += (_, _) => { lifetime.Cancel(); lifetime.Dispose(); };
         bool minecraft = false;
-        var minecraftTab = MakeButton(T("Minecraft servers", "Minecraft sunucuları"), () => { }, 165);
-        var savedTab = MakeButton(T("Saved servers", "Kayıtlı sunucular"), () => { }, 146);
+        var minecraftTab = MakeButton(T("Minecraft servers", "Minecraft sunucuları"), () => { }, 152);
+        var savedTab = MakeButton(T("Saved servers", "Kayıtlı sunucular"), () => { }, 132);
         minecraftTab.Click += (_, _) => SelectSource(true);
         savedTab.Click += (_, _) => SelectSource(false);
         if (!cinnabarMode) toolbar.Controls.AddRange([minecraftTab, savedTab]);
         else page.Disposed += (_, _) => { minecraftTab.Dispose(); savedTab.Dispose(); };
-        toolbar.Controls.Add(MakeButton(T("Add server", "Sunucu ekle"), () => EditLocal(null), 128));
+        toolbar.Controls.Add(MakeButton(T("Add server", "Sunucu ekle"), () => EditLocal(null), 112));
         toolbar.Controls.Add(MakeButton(T("Refresh", "Yenile"), () => _ = RefreshAsync(), 94));
         grid.Resize += (_, _) => ResizeCards();
         SelectSource(false);
@@ -107,8 +107,8 @@ public sealed partial class MainForm
 
             void AddCard(SavedServer server, Action edit, bool canAdd, bool canEdit)
             {
-                var card = new RoundedPanel { Height = 66, CornerRadius = 18, Padding = new Padding(14, 10, 8, 10), Tag = "card" };
-                var actions = new FlowLayoutPanel { Dock = DockStyle.Right, Width = canAdd ? 302 : 101, FlowDirection = FlowDirection.RightToLeft,
+                var card = new RoundedPanel { Height = S(66), CornerRadius = S(18), Padding = new Padding(S(14), S(10), S(8), S(10)), Tag = "card" };
+                var actions = new FlowLayoutPanel { Dock = DockStyle.Right, Width = canAdd ? S(286) : S(101), FlowDirection = FlowDirection.RightToLeft,
                     WrapContents = false, Tag = "card" };
                 var editButton = MakeButton(T("Edit", "Düzenle"), edit, 92);
                 editButton.Tag = "card-button";
@@ -117,7 +117,7 @@ public sealed partial class MainForm
                 if (canAdd)
                 {
                     var remove = new SymbolButton { Symbol = "trash", Size = new Size(editButton.Height, editButton.Height),
-                        Margin = new Padding(3, 0, 3, 0), Cursor = Cursors.Hand, AccessibleName = T("Delete server", "Sunucuyu sil") };
+                        Margin = new Padding(S(3), 0, S(3), 0), Cursor = Cursors.Hand, AccessibleName = T("Delete server", "Sunucuyu sil") };
                     remove.Click += (_, _) =>
                     {
                         if (ShowThemedPopup(T("Delete server", "Sunucuyu sil"), server.Name, true, T("Delete", "Sil")) != DialogResult.Yes) return;
@@ -128,13 +128,13 @@ public sealed partial class MainForm
                     actions.Controls.Add(remove);
                     actions.Controls.SetChildIndex(remove, 0);
                     var action = cinnabarMode
-                        ? MakeButton(T("Copy address", "Adresi kopyala"), () => CopyCinnabarAddress(server), 148)
-                        : MakeButton(T("Add to Minecraft", "Minecraft’a ekle"), () => AddServerToMinecraft(server), 148);
+                        ? MakeButton(T("Copy address", "Adresi kopyala"), () => CopyCinnabarAddress(server), 132)
+                        : MakeButton(T("Add to Minecraft", "Minecraft’a ekle"), () => AddServerToMinecraft(server), 132);
                     action.Tag = "card-button";
                     actions.Controls.Add(action);
                 }
                 var title = WrappedText((server.Favorite ? "★  " : "") + server.Name, 11, true);
-                title.Height = 23;
+                title.Height = S(23);
                 title.AutoEllipsis = true;
                 var info = WrappedText(BedrockServers.Endpoint(server), 9);
                 info.Dock = DockStyle.Fill;
@@ -149,7 +149,7 @@ public sealed partial class MainForm
                 {
                     var state = WrappedText(T("Checking…", "Sorgulanıyor…"), 9);
                     state.TextAlign = ContentAlignment.MiddleCenter;
-                    var badge = new RoundedPanel { Size = new Size(104, editButton.Height), CornerRadius = editButton.CornerRadius,
+                    var badge = new RoundedPanel { Size = new Size(S(88), editButton.Height), CornerRadius = editButton.CornerRadius,
                         Margin = editButton.Margin, Tag = "server-latency" };
                     state.Dock = DockStyle.Fill;
                     badge.Controls.Add(state);
@@ -170,7 +170,7 @@ public sealed partial class MainForm
         void ResizeCards()
         {
             foreach (var card in grid.Controls.OfType<RoundedPanel>())
-                card.Width = Math.Max(1, grid.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 8);
+                card.Width = Math.Max(1, grid.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - S(8));
         }
 
         void EditLocal(SavedServer? original)
@@ -247,6 +247,7 @@ public sealed partial class MainForm
             ShowThemedPopup("Minecraft", T("Install Minecraft for Windows first.", "Önce Minecraft for Windows’u yükle."));
             return;
         }
+        if (backupBusy) return;
         try
         {
             string uri = "minecraft://?addExternalServer=" + Uri.EscapeDataString(server.Name) + "|" + BedrockServers.Endpoint(server);
@@ -282,11 +283,11 @@ public sealed partial class MainForm
         using var popup = new RoundedPopupForm(Accent)
         {
             FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false,
-            ClientSize = new Size(Math.Min(630, ClientSize.Width - 40), minecraft ? 422 : 478),
+            ClientSize = new Size(Math.Min(S(630), ClientSize.Width - S(40)), minecraft ? S(422) : S(478)),
             BackColor = Surface, ForeColor = TextColor, AutoScaleMode = AutoScaleMode.Dpi,
             Text = original == null ? T("New server", "Yeni sunucu") : T("Edit server", "Sunucuyu düzenle")
         };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(22) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(S(22)) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         popup.Controls.Add(layout);
         var heading = WrappedText(popup.Text, 17, true);
@@ -339,7 +340,7 @@ public sealed partial class MainForm
         void AddRow(Control control, int height)
         {
             int row = layout.RowCount++;
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(height)));
             control.Dock = DockStyle.Fill;
             control.Margin = Padding.Empty;
             layout.Controls.Add(control, 0, row);

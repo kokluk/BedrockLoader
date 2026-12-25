@@ -2,110 +2,121 @@
 
 # BedrockLoader
 
-BedrockLoader, **Minecraft Bedrock** ve **Cinnabar** için bir Windows başlatıcısı ve içerik yöneticisi. Ana ekrandan oyunlar arasında geçebilir, modlarını, paketlerini, skinlerini, dünyalarını ve sunucularını yönetebilirsin.
+BedrockLoader, Windows için bir **Minecraft Bedrock** başlatıcısıdır. Oyunu açar, modlarını, paketlerini, skinlerini, dünyalarını ve sunucularını tek pencerede toplar. Minecraft Preview ve [Cinnabar](https://github.com/cinnabar-mc/cinnabar) da aynı yerden açılır.
 
-[Windows x64 kurulumu ve sürüm notları](https://github.com/kokluk/Bedrockloader/releases/tag/v0.18.3) · [Değişiklik geçmişi](CHANGELOG.md)
+**[Son sürümü indir](https://github.com/kokluk/Bedrockloader/releases/latest)** · [Değişiklik geçmişi](CHANGELOG.md) · [Hata bildir](https://github.com/kokluk/Bedrockloader/issues/new)
 
-## Uygulama önizlemesi
+![BedrockLoader ana ekranı](docs/screenshots/home-tr.png)
 
-### Ana ekran
+## Neler yapabilirsin?
 
-Minecraft’ı başlat, Cinnabar’a geç ve yüklü modlarla paketlere tek yerden eriş.
+| Bölüm | Özellikler |
+| --- | --- |
+| **Oyna** | Minecraft’ı, Minecraft Preview’i veya Cinnabar’ı başlat. Oyun kurulu değilse **Yükle** düğmesi Microsoft Store sayfasını açar. Klasör simgesi oyunun veri klasörünü gösterir. |
+| **Modlar** | DLL modlarını sürükleyip bırak ya da dosya seçerek ekle. **Mod Merkezi**’nden birden fazla modu birlikte kur, aynı anda en fazla dört mod iner. |
+| **Packler** | Kaynak ve davranış paketlerini kur, dışa aktar veya sil. |
+| **Skinler** | Skinleri 3B önizle, favorilere ekle, düzenle ve Minecraft’a aktar. |
+| **Dünyalar** | Dünyalarını gör, dışa aktar ve `.mcworld` dosyalarını içe aktar. |
+| **Sunucular** | Sunucularını kaydet, gecikmelerini gör ve Minecraft’a ekle. |
+| **Kaynak kullanımı** | Oyunun kullandığı işlemci ve belleği izle, istersen eşik aşılınca bildirim al. Bu sayfa **Özelleştirme ayarları**’ndan açılır. |
 
-![BedrockLoader Türkçe ana ekranı](docs/screenshots/home-tr.png)
+Paketler, dünyalar, skin paketleri ve Cinnabar shader’ları için **CurseForge** kataloğu launcher’ın içinde açılır. Bunun için kendi CurseForge API anahtarını girmen gerekir. Anahtar, Windows hesabın için şifrelenerek saklanır.
 
-### Skin yöneticisi ve editör
+## Ekran görüntüleri
 
-Skinleri 3B olarak önizle, favorilere ekle ve **Düzenle** düğmesiyle editörü aç.
+### Skin yöneticisi
 
-![Skin yöneticisinde 3B karakter önizlemesi](docs/screenshots/skin-manager-tr.png)
+Skini döndür, hareketlerini dene ve **Düzenle** ile üzerinde çiz.
 
-### Temalar
+![3B skin önizlemesi](docs/screenshots/skins-tr.png)
 
-AMOLED, koyu modda tam siyah arka plan kullanır ve Material You ile aynı sekiz vurgu rengini sunar.
+### Paketler
 
-Hazır temalar arasından seçim yap veya Material You renk paletiyle arayüzü özelleştir.
+`.mcpack`, `.mcaddon` ve `.zip` dosyalarını pencereye bırakman yeterli.
 
-![Ayarlar ekranında açık tema menüsü](docs/screenshots/themes-tr.png)
+![Kaynak ve davranış paketleri](docs/screenshots/packs-tr.png)
+
+### Kayıtlar
+
+Launcher’ın yaptıkları günlere ayrılır. Türüne göre süzebilir, arayabilir ve dışa aktarabilirsin.
+
+![Günlere ayrılmış kayıtlar](docs/screenshots/logs-tr.png)
+
+### Kurulum sihirbazı
+
+İlk açılışta adını, simgeni, animasyonları, sesleri ve Discord paylaşımını beş kısa adımda seçersin.
+
+![Kurulum sihirbazının görünüm ve ses adımı](docs/screenshots/wizard-tr.png)
 
 ## Kurulum
 
-1. [v0.18.3 sürüm sayfasını](https://github.com/kokluk/Bedrockloader/releases/tag/v0.18.3) aç.
-2. **Assets** bölümünden **BedrockLoader-Setup-v0.18.3-x64.exe** dosyasını indir ve çalıştır.
-3. İlk açılışta tema, animasyon, tıklama sesi ve Discord Rich Presence tercihlerini seç. İstersen ana ekrandaki selamlamada kullanılacak bir ad ekle.
+Windows 10 veya 11 (x64) gerekir. Oyunu oynamak için Minecraft’a sahip olmalısın.
 
-Kurulum paketi .NET çalışma zamanını içerir. Dosyayı doğrulamak istersen, aynı sürümdeki **SHA256SUMS-v0.18.3.txt** dosyasıyla karşılaştırabilirsin.
+1. [Son sürüm sayfasını](https://github.com/kokluk/Bedrockloader/releases/latest) aç.
+2. **Assets** bölümünden `BedrockLoader-Setup-…-x64.exe` dosyasını indir ve çalıştır.
+3. Sihirbazdaki adımları tamamla.
+
+.NET ayrıca kurulmaz, paketin içindedir. Yönetici izni de gerekmez. Kurulum dosyası dijital olarak imzalı olmadığı için Windows bir uyarı gösterebilir. İndirdiğin dosyayı aynı sayfadaki `SHA256SUMS` dosyasıyla karşılaştırabilirsin:
 
 ```powershell
-Get-FileHash .\BedrockLoader-Setup-v0.18.3-x64.exe -Algorithm SHA256
+Get-FileHash .\BedrockLoader-Setup-*-x64.exe -Algorithm SHA256
 ```
 
-## Oyunlar ve içerik
+## Mod kullanmak
 
-| Bölüm | Yapabileceklerin |
+1. **Oyna** sayfasındaki **Modloader** düğmesine bas. Dosyanın kaynağı ve kurulacağı yer gösterilir, indirme sen onaylayınca başlar.
+2. **Modlar** sayfasından kendi DLL dosyalarını ekle ya da **Mod Merkezi**’ni aç.
+3. Minecraft’ı yeniden başlat.
+
+Mod Merkezi, listesini [bedrockmodsrepo](https://github.com/kokluk/bedrockmodsrepo) deposundaki `catalog.json` dosyasından okur. İndirilen her dosyanın boyutu ve SHA-256 değeri kurulmadan önce denetlenir. Modlar oyunun içinde kod çalıştırır, bu yüzden yalnızca güvendiğin modları kur.
+
+## Cinnabar
+
+Cinnabar, Rust ile yazılmış bağımsız bir Bedrock istemcisidir. Sol menüden seçince launcher onu indirir, doğrular ve günceller. **Kararlı** ve **Gecelik** kanalları arasında geçebilir, WASM modlarını ve shader’larını yönetebilirsin. Shader ve sunucu uyumluluğu Minecraft’tan farklı olabilir.
+
+## Discord
+
+Discord profilinde menüde mi, kendi dünyanda mı, sunucuda mı yoksa Realm’de mi olduğun görünebilir. Bunun için oyuna mod kurulmaz. Neyin paylaşılacağını **Ayarlar → Discord RPC** bölümünden seçersin. Dünya, sunucu ve Realm adları paylaşılmaz.
+
+## Ayarlar ve yedekler
+
+- **Özelleştirme ayarları:** Animasyonlar, tıklama sesi, sistem tepsisi, Windows ile başlatma ve launcher simgesi.
+- **Yedekler:** Sol üstteki profil menüsündedir. Ayarlarını ve sunucularını tek dosyaya aktar. Tam yedeğe dünyaları, paketleri, modları, skinleri ve Cinnabar verilerini de ekleyebilirsin. Geri yüklerken var olan oyun dosyaları korunur.
+- **Kurulum klasörleri:** **Gelişmiş ayarları göster** düğmesinin altındadır. Oyun ve veri klasörlerini aç. **Klasörü sil** seçeneği önce onay ister, çünkü veri klasörü silinirse dünyaların da gider.
+
+Pencereyi kapattığında launcher varsayılan olarak sistem tepsisinde çalışmaya devam eder.
+
+## Verilerin nerede?
+
+| İçerik | Konum |
 | --- | --- |
-| **Minecraft Bedrock** | Kurulu oyunu algıla ve başlat. Oyun bulunamazsa Microsoft Store üzerinden kurulumu dene. |
-| **Cinnabar** | Ana ekrandan Cinnabar’a geç, Windows paketini indir ve doğrula, güncellemeleri denetle. Yerel dünyaları ve shader’ları görüntüle, CurseForge’dan uyumlu Java shader paketleri edin. |
-| **Modlar ve paketler** | Yerel DLL modlarını dosya seçerek veya sürükleyip bırakarak ekle. Mod Merkezi’ndeki sürümleri incele. Kaynak ve davranış paketlerini ayrı listelerde yönet. |
-| **Skinler ve dünyalar** | Skinleri döndürülebilir 3B önizlemede incele, favorilere ekle ve renk çarkıyla düzenle. PNG olarak dışa aktar, şeffaf PNG bindir veya Minecraft’a uygula. Yerel dünyaları görüntüle ve MCWORLD dosyalarını içe aktar. |
-| **Sunucular** | IPv4, IPv6 veya alan adıyla sunucu kaydet. Favorileri, ping’i ve kayıtları yönet. Uygun kayıtları Minecraft’a ekle veya adresi Cinnabar’da kullanmak için kopyala. |
-
-CurseForge katalogları paketler, dünyalar, skin paketleri ve Cinnabar shader’ları için ayrı açılır. Anahtar gerekiyorsa ilgili katalogdaki **Bağlantı** penceresini kullan.
-
-Cinnabar, Rust ile geliştirilen bağımsız bir Bedrock istemcisidir. Shader ve sunucu uyumluluğu istemciye göre değişebilir. Ana ekrandaki **Sürüm farkları** düğmesinden iki istemciyi karşılaştırabilirsin. [Cinnabar projesi](https://github.com/cinnabar-mc/cinnabar)
-
-Minecraft for Windows kurulumu Microsoft Store veya Xbox üzerinden tamamlanır. Cinnabar modları ekranı kişisel WASM dosyalarını yönetir. Mod izinlerini Cinnabar içinde onaylayabilirsin. Kayıtlar ve mevcut çökme raporları ZIP olarak dışa aktarılabilir.
-
-## Minecraft modları
-
-Ana ekrandaki **Modloader’ı kur** düğmesi, onayından sonra modloader’ı Minecraft Content klasörüne indirir. **Modlar** sayfasından yerel DLL dosyalarını ekleyebilirsin.
-
-Seçili Minecraft veya Cinnabar çalışırken ana ekranda **Normal kapat** ve **Zorla kapat** görünür. Zorla kapatma onay ister.
-
-## Ayarlar ve yedekleme
-
-- Gelişmiş ayarlardaki **Kurulum klasörleri** penceresinde **Minecraft AppData** kısayolu var. **Klasörü sil** işleminden önce onay istenir. AppData silinirse dünyalar, paketler ve ayarlar da kaldırılabilir.
-- **Özelleştirme** penceresinden parlama, animasyonlar, tıklama sesi, RAM göstergesi ve sistem tepsisi davranışını ayarlayabilirsin. Tıklama sesi ve kaynak göstergeleri yeni kurulumlarda kapalı gelir.
-- **Özelleştirme → Launcher Ayarları** bölümünde görev çubuğu simgesini ve düğme biçimini seçebilirsin. Yuvarlak ve kare biçimler seçildiği anda görünür. **Vazgeç** önceki biçimi geri getirir.
-- Kurulum sihirbazını gelişmiş ayarlardaki **Kısayollar** üzerinden tekrar başlatabilirsin.
-- **Ayarları dışa aktar** ile ayarlarını ve kayıtlı sunucularını JSON olarak saklayabilirsin. **Tam yedeği dışa aktar** ile dünyaları, skinleri, paketleri, modları ve Cinnabar verilerini seçerek ZIP’e ekleyebilirsin. İçe aktarmada seçili öğeler işlenir ve mevcut oyun dosyaları korunur.
-- **Ayarlar → Discord RPC** üzerinden sürüm ve süre paylaşımını ayarlayabilir, yerel dünyaları algılayan tek DLL’lik etkinlik modunu kurabilirsin. Dünya adı, sunucu adresi ve Realm adı paylaşılmaz.
-- **Ayarlar → Özelleştirme → Minecraft kaynak kullanımı** seçeneği Minecraft modunun sol menüsüne canlı CPU ve RAM ölçümlerini ekler. Bildirim eşiklerini bu sayfadan ayarla. Bir eşik 0 ise o kaynak için bildirim gönderilmez.
-- **Dünyalar → CurseForge** ekranı, **API Key** ile kendi anahtarını Windows hesabına şifreli kaydeder. **Web sitesini aç** seçeneğiyle haritalara tarayıcıdan da bakabilirsin.
-- Kayıtlar son 300 satırı seçili arayüz dilinde tutar.
-
-Launcher kapatıldığında varsayılan olarak sistem tepsisine iner. İkinci kez başlatıldığında açık örneğin penceresi geri gelir.
+| Ayarlar, kayıtlar ve skin kütüphanesi | `%APPDATA%\BedrockLoader` |
+| Yerel modlar | `%APPDATA%\Minecraft bedrock\mods` |
 
 ## Kaynak koddan derleme
 
-Windows ve **.NET 10 SDK** ile, depo kökünde çalıştır:
+Windows ve **.NET 10 SDK** gerekir:
 
 ```powershell
 dotnet build .\KoklukBedrockModloader.csproj -c Release
 ```
 
-Windows x64 kurulum paketi üretmek için **Inno Setup 6** gerekir. Gerekirse komuttaki ISCC yolunu kendi kurulumuna göre değiştir:
+Kurulum paketi için ayrıca **Inno Setup 6** gerekir:
 
 ```powershell
 .\installer\build.ps1 -IsccPath 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 ```
 
-Kurulum EXE’si **installer-output** klasörüne, bağımsız uygulama dosyaları **installer-payload-v0.18.3** klasörüne çıkar.
+Kurulum dosyası `installer-output` klasörüne çıkar. Ayrıntılar [installer/README.md](installer/README.md) dosyasındadır.
 
-### Testler
+Testler `tests` klasöründedir ve tek tek çalıştırılır:
 
 ```powershell
 dotnet run --project .\tests\PackLibrary.Tests -c Release
-dotnet run --project .\tests\BedrockServers.Tests -c Release
-dotnet run --project .\tests\ReleaseUpdates.Tests -c Release -- .\installer-payload-v0.18.3\BedrockLoader.exe
 ```
 
-Güncelleyici testi için önce kurulum derleme betiğini çalıştır. Test, verilen EXE’yi çalıştırmadan dosya doğrulamasında kullanır.
-
-## Veri konumları ve lisans
-
-- Ayarlar, kayıtlar ve launcher skin kütüphanesi **%APPDATA%\BedrockLoader** altında tutulur.
-- Yerel modlar **%APPDATA%\Minecraft bedrock\mods** altında tutulur.
-- Windows kurulum dosyaları GitHub Releases üzerinden dağıtılır. Depo, kaynak kodu ve derleme betiklerini içerir.
+## Lisans
 
 [MIT Lisansı](LICENSE) · Proje sahibi Kokluk · Geliştirme ve test katkısı OpenAI Codex
+
+BedrockLoader resmî bir Minecraft ürünü değildir, Mojang veya Microsoft ile bağlantısı yoktur. Minecraft, Microsoft’un ticari markasıdır. Launcher’daki Minecraft görselleri bilgisayarında kurulu oyundan okunur ve launcher ile birlikte dağıtılmaz.

@@ -67,46 +67,25 @@ public sealed partial class MainForm
             asset.GetProperty("browser_download_url").GetString() != url) throw new InvalidDataException("Invalid Cinnabar MSI metadata.");
         return new(version!, tag, "", new Uri(CinnabarReleases), new Uri(url), digest[7..], size);
     }
-    SoftSelector BuildCinnabarChannelSelector()
-    {
-        var selector = MakeThemeCombo(172);
-        selector.AccessibleName = T("Cinnabar channel", "Cinnabar sürüm kanalı");
-        selector.Items.AddRange([T("Stable", "Kararlı"), T("Nightly", "Gecelik")]);
-        selector.ItemIcons = ["check-mark", "moon"];
-        selector.SelectedIndex = settings.CinnabarNightly ? 1 : 0;
-        selector.LeadingIcon = selector.ItemIcons[selector.SelectedIndex];
-        bool reverting = false;
-        selector.SelectedIndexChanged += (_, _) =>
-        {
-            if (reverting) return;
-            selector.LeadingIcon = selector.ItemIcons[selector.SelectedIndex];
-            bool nightly = selector.SelectedIndex == 1;
-            // The menu can still be inside WinForms' Close call when selection changes.
-            BeginInvoke(() =>
-            {
-                if (IsDisposed || selector.IsDisposed || currentPage != "Home" || !cinnabarMode ||
-                    nightly != (selector.SelectedIndex == 1) || nightly == settings.CinnabarNightly) return;
-                if (cinnabarBusy || cinnabarChecking || backupBusy)
-                {
-                    reverting = true;
-                    try { selector.SelectedIndex = settings.CinnabarNightly ? 1 : 0; }
-                    finally { reverting = false; selector.LeadingIcon = selector.ItemIcons[selector.SelectedIndex]; }
-                    return;
-                }
-                settings.CinnabarNightly = nightly;
-                bool showNotice = nightly && !settings.CinnabarNightlyNoticeShown;
-                if (showNotice) settings.CinnabarNightlyNoticeShown = true;
-                SaveSettings();
-                cinnabarLatest = null;
-                nightlyLatest = null;
-                cinnabarCheckedAt = default;
-                if (showNotice) ShowThemedPopup("Cinnabar Nightly",
-                    T("Nightly builds are experimental and use separate game data.", "Gecelik derlemeler deneyseldir ve ayrı oyun verisi kullanır."));
-                ShowPage("Home", force: true);
-            });
-        };
-        return selector;
-    }
 
+    void SelectCinnabarChannel(bool nightly)
+    {
+        if (currentPage != "Home" || !cinnabarMode || nightly == settings.CinnabarNightly) return;
+        if (cinnabarBusy || cinnabarChecking || backupBusy)
+        {
+            UpdateStatus(T("Wait for the current Cinnabar task to finish.", "Süren Cinnabar işleminin bitmesini bekle."));
+            return;
+        }
+        settings.CinnabarNightly = nightly;
+        bool showNotice = nightly && !settings.CinnabarNightlyNoticeShown;
+        if (showNotice) settings.CinnabarNightlyNoticeShown = true;
+        SaveSettings();
+        cinnabarLatest = null;
+        nightlyLatest = null;
+        cinnabarCheckedAt = default;
+        if (showNotice) ShowThemedPopup("Cinnabar Nightly",
+            T("Nightly builds are experimental and use separate game data.", "Gecelik derlemeler deneyseldir ve ayrı oyun verisi kullanır."));
+        ShowPage("Home", force: true);
+    }
 
 }

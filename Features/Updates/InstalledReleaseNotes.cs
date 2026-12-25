@@ -29,10 +29,7 @@ public sealed partial class MainForm
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 
         if (!upgraded) return;
-        using var notes = typeof(MainForm).Assembly.GetManifestResourceStream("BedrockLoader.ReleaseNotes.md");
-        if (notes == null) return;
-        using var reader = new StreamReader(notes);
-        ShowThemedPopup(T($"What's new in {DisplayVersion}", $"{DisplayVersion} sürümündeki yenilikler"),
-            ReleaseUpdates.LocalizeNotes(reader.ReadToEnd(), english));
+        if (InstalledNotes() is { Length: > 0 } notes)
+            ShowThemedPopup(T($"What's new in {DisplayVersion}", $"{DisplayVersion} sürümündeki yenilikler"), notes);
     }
 }

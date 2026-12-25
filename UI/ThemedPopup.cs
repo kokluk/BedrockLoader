@@ -8,30 +8,30 @@ public sealed partial class MainForm
         {
             Text = title, FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false,
             StartPosition = FormStartPosition.CenterParent, BackColor = Bg, ForeColor = TextColor,
-            ClientSize = new Size(Math.Min(600, ClientSize.Width - 48), Math.Min(460, ClientSize.Height - 48)),
+            ClientSize = new Size(Math.Min(S(600), ClientSize.Width - S(48)), Math.Min(S(460), ClientSize.Height - S(48))),
             Font = Font, Padding = Padding.Empty, AutoScaleMode = AutoScaleMode.Dpi
         };
-        var card = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = 24, BackColor = Surface, Padding = new Padding(24) };
+        var card = new RoundedPanel { Dock = DockStyle.Fill, CornerRadius = S(24), BackColor = Surface, Padding = new Padding(S(24)) };
         popup.Controls.Add(card);
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Surface, Margin = Padding.Empty };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(64)));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(70)));
         var heading = new Label { Text = title, Dock = DockStyle.Fill, ForeColor = TextColor, Font = LauncherFont.Create(16, FontStyle.Bold) };
         var body = new ScrollTextBox { Text = message.ReplaceLineEndings(Environment.NewLine), Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Surface, ForeColor = TextColor, Font = LauncherFont.Create(10), WordWrap = true, TabStop = false };
-        var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = confirmation ? 2 : 1, RowCount = 1, Margin = Padding.Empty, Padding = new Padding(0, 14, 0, 6), BackColor = Surface };
+        var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = confirmation ? 2 : 1, RowCount = 1, Margin = Padding.Empty, Padding = new Padding(0, S(14), 0, S(6)), BackColor = Surface };
         actions.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         for (int i = 0; i < actions.ColumnCount; i++) actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / actions.ColumnCount));
         var cancel = MakeButton(confirmation ? (cancelLabel ?? T("Cancel", "Vazgeç")) : (confirmLabel ?? T("OK", "Tamam")), () => popup.DialogResult = confirmation ? DialogResult.No : DialogResult.OK);
-        cancel.Dock = DockStyle.Fill; cancel.Margin = new Padding(0, 0, confirmation ? 6 : 0, 0);
+        cancel.Dock = DockStyle.Fill; cancel.Margin = new Padding(0, 0, confirmation ? S(6) : 0, 0);
         ApplyButtonPalette(cancel); actions.Controls.Add(cancel, 0, 0);
         popup.CancelButton = cancel;
         if (confirmation)
         {
             var accept = MakeButton(confirmLabel ?? T("Allow installation", "Kuruluma izin ver"), () => popup.DialogResult = DialogResult.Yes,
                 icon: destructive ? "trash" : null);
-            accept.Tag = destructive ? "danger" : "primary"; accept.Dock = DockStyle.Fill; accept.Margin = new Padding(6, 0, 0, 0);
+            accept.Tag = destructive ? "danger" : "primary"; accept.Dock = DockStyle.Fill; accept.Margin = new Padding(S(6), 0, 0, 0);
             ApplyButtonPalette(accept); actions.Controls.Add(accept, 1, 0);
         }
         // Enter defaults to cancellation; Escape also dismisses without approval.
@@ -44,7 +44,7 @@ public sealed partial class MainForm
 
     RoundedPanel WrapPopupInput(TextBox input)
     {
-        var field = new RoundedPanel { InputShape = true, BackColor = SurfaceAlt, CornerRadius = 13, Padding = new Padding(12, 7, 12, 0) };
+        var field = new RoundedPanel { BackColor = SurfaceAlt, CornerRadius = S(13), Padding = new Padding(S(12), S(7), S(12), 0) };
         input.BorderStyle = BorderStyle.None;
         input.Dock = DockStyle.Fill;
         field.Controls.Add(input);
@@ -53,10 +53,9 @@ public sealed partial class MainForm
         input.Leave += (_, _) => field.Invalidate();
         field.Paint += (_, e) =>
         {
-            if (field.Width < 4 || field.Height < 4) return;
-            using var path = RoundedPath(new Rectangle(1, 1, field.Width - 3, field.Height - 3), field.PaintRadius);
-            using var pen = new Pen(input.Focused ? Accent : MixColors(SurfaceAlt, TextColor, .18), input.Focused ? 1.5f : 1f);
-            e.Graphics.DrawPath(pen, path);
+            if (field.Width < S(4) || field.Height < S(4)) return;
+            using var pen = new Pen(input.Focused ? Color.White : MixColors(SurfaceAlt, TextColor, .18));
+            e.Graphics.DrawRectangle(pen, 1, 1, field.Width - 3, field.Height - 3);
         };
         return field;
     }
@@ -76,7 +75,13 @@ public sealed partial class MainForm
 
         protected override Cursor DefaultCursor => Cursors.Hand;
 
-        protected override void OnClick(EventArgs e) { if (PlaySoundOnClick) PlayClick(this); base.OnClick(e); }
+        protected override void OnClick(EventArgs e) { if (PlaySoundOnClick) PlayClick(Checked ? ClickSound.Off : ClickSound.On); base.OnClick(e); }
+
+        bool pressed;
+        void SetPressed(bool value) { if (pressed == value) return; pressed = value; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) SetPressed(true); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { SetPressed(false); base.OnMouseUp(e); }
+        protected override void OnMouseCaptureChanged(EventArgs e) { if (!Capture) SetPressed(false); base.OnMouseCaptureChanged(e); }
 
         protected override void OnCheckedChanged(EventArgs e)
         {
@@ -112,31 +117,38 @@ public sealed partial class MainForm
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.Clear(BackColor);
-            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             bool card = RowIcon != null;
             Color textColor = Enabled ? ForeColor : MixColors(BackColor, ForeColor, .52);
             if (RowIcon is { } icon && Width > 2 && Height > 2)
             {
-                using var row = RoundedPath(new Rectangle(1, 1, Width - 3, Height - 3), LauncherAppearance.Radius(14, 6));
                 bool hot = Enabled && ClientRectangle.Contains(PointToClient(Cursor.Position));
-                using var background = new SolidBrush(MixColors(BackColor, AccentColor, hot ? .14 : .07));
-                using var border = new Pen(Focused ? AccentColor : MixColors(BackColor, ForeColor, .12));
-                e.Graphics.FillPath(background, row);
-                e.Graphics.DrawPath(border, row);
-                SoftIcons.Draw(e.Graphics, icon, new RectangleF(14, (Height - 22) / 2f, 22, 22), textColor);
+                using var background = new SolidBrush(MixColors(BackColor, ForeColor, hot ? .10 : .04));
+                e.Graphics.FillRectangle(background, 0, 0, Width, Height);
+                PaintCardEdge(e.Graphics, ClientRectangle, background.Color);
+                SoftIcons.Draw(e.Graphics, icon, new RectangleF(S(14), (Height - S(22)) / 2f, S(22), S(22)), textColor);
             }
-            int top = (Height - 20) / 2;
-            int trackLeft = card ? Math.Max(2, Width - 56) : 2;
-            int trackWidth = card ? 42 : 36;
-            using var track = RoundedPath(new Rectangle(trackLeft, top, trackWidth, 20), 10);
+            int top = (Height - S(20)) / 2;
+            int trackLeft = card ? Math.Max(2, Width - S(54)) : 2;
+            int trackWidth = S(38), thumbWidth = S(19);
             float slide = slideTimer?.Enabled == true ? position : Checked ? 1 : 0;
-            using var fill = new SolidBrush(MixColors(TrackColor, AccentColor, Enabled ? slide : slide * .35f));
-            using var pen = new Pen(Focused ? AccentColor : MixColors(TrackColor, ForeColor, .35));
-            using var thumb = new SolidBrush(MixColors(ForeColor, ReadableText(AccentColor), slide));
-            e.Graphics.FillPath(fill, track);
-            e.Graphics.DrawPath(pen, track);
-            e.Graphics.FillEllipse(thumb, trackLeft + 3 + (trackWidth - 20) * slide, top + 3, 14, 14);
-            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(46, 0, Math.Max(0, Width - (card ? 112 : 46)), Height), textColor,
+            Color off = Color.FromArgb(92, 90, 88), on = Color.FromArgb(60, 133, 39);
+            Color track = MixColors(off, on, slide);
+            if (!Enabled) track = MixColors(BackColor, track, .45);
+            using (var edge = new SolidBrush(Color.FromArgb(10, 10, 10))) e.Graphics.FillRectangle(edge, trackLeft, top, trackWidth, S(20));
+            using (var fill = new SolidBrush(track)) e.Graphics.FillRectangle(fill, trackLeft + 1, top + 1, trackWidth - 2, S(18));
+            using (var mark = new Pen(MixColors(track, Color.White, .75), 2))
+            {
+                if (slide > .5f) e.Graphics.DrawLine(mark, trackLeft + S(10), top + S(6), trackLeft + S(10), top + S(14));
+                else e.Graphics.DrawRectangle(mark, trackLeft + trackWidth - S(13), top + S(7), S(6), S(6));
+            }
+            Color thumb = Enabled ? Color.FromArgb(208, 209, 212) : MixColors(BackColor, Color.White, .35);
+            AnimatedRoundButton.PaintBevel(e.Graphics, new Rectangle(trackLeft + (int)Math.Round((trackWidth - thumbWidth) * slide), top - 1 + (pressed ? 2 : 0), thumbWidth, pressed ? S(20) : S(22)), pressed ? MixColors(thumb, Color.Black, .14) : thumb, pressed ? 1 : S(3));
+            if (Focused && ShowFocusCues)
+            {
+                using var focus = new Pen(Color.White);
+                e.Graphics.DrawRectangle(focus, trackLeft - 2, top - S(3), trackWidth + S(3), S(25));
+            }
+            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(S(46), 0, Math.Max(0, Width - (card ? S(112) : S(46))), Height), textColor,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         }
 
@@ -164,13 +176,14 @@ public sealed partial class MainForm
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool AnimateEntrance { get; init; } = true;
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public int CornerRadius { get; init; } = 24;
+        public int CornerRadius { get; init; } = S(24);
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Action<Control>? TrackPopupProximity { get; init; }
 
         public RoundedPopupForm(Color accent)
         {
             BorderAccent = accent;
+            Font = LauncherFont.Create(9);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             DoubleBuffered = true;
             entranceTimer.Tick += (_, _) =>
@@ -192,7 +205,6 @@ public sealed partial class MainForm
             int inset = (int)Math.Round(9 * DeviceDpi / 96d);
             Padding = new Padding(Math.Max(inset, Padding.Left), Math.Max(inset, Padding.Top),
                 Math.Max(inset, Padding.Right), Math.Max(inset, Padding.Bottom));
-            UpdateCornerRegion();
             base.OnLoad(e);
         }
 
@@ -201,12 +213,8 @@ public sealed partial class MainForm
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            if (ClientSize.Width < 5 || ClientSize.Height < 5) return;
-            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using var outline = RoundedPath(new Rectangle(1, 1, ClientSize.Width - 3, ClientSize.Height - 3),
-                Math.Max(1, (int)Math.Round(LauncherAppearance.Radius(CornerRadius, 8) * DeviceDpi / 96d) - 1));
-            using var pen = new Pen(MixColors(BackColor, BorderAccent, .65), Math.Max(1.5f, DeviceDpi / 64f));
-            e.Graphics.DrawPath(pen, outline);
+            if (ClientSize.Width < S(5) || ClientSize.Height < S(5)) return;
+            PaintCardEdge(e.Graphics, ClientRectangle, BackColor);
         }
 
         protected override void OnShown(EventArgs e)
@@ -236,19 +244,5 @@ public sealed partial class MainForm
             base.Dispose(disposing);
         }
 
-        protected override void OnSizeChanged(EventArgs e)
-        {
-            base.OnSizeChanged(e);
-            UpdateCornerRegion();
-        }
-
-        void UpdateCornerRegion()
-        {
-            if (ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
-            using var path = RoundedPath(ClientRectangle, (int)Math.Round(LauncherAppearance.Radius(CornerRadius, 8) * DeviceDpi / 96d));
-            var previous = Region;
-            Region = new Region(path);
-            previous?.Dispose();
-        }
     }
 }

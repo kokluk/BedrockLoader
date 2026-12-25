@@ -44,7 +44,7 @@ public sealed partial class MainForm
         string? applicationId = null;
         PresenceSnapshot? published = null;
         MinecraftInstallation.RunningGame? game = null;
-        GamePresenceReader? reader = null;
+        string? activity = null;
         long nextScan = 0;
         string? scannedPath = null;
         bool gameEnded = false;
@@ -67,14 +67,8 @@ public sealed partial class MainForm
                         scannedPath = options.ContentPath;
                         if (game != null) gameEnded = false;
                         else if (lastGame != null) gameEnded = true;
+                        activity = game != null && options.ShowGameState ? GameActivity.Read(game.Pid, game.StartedUtc) : null;
                     }
-                    if (reader != null && (!options.ShowGameState || game != lastGame || game == null))
-                    {
-                        await reader.DisposeAsync();
-                        reader = null;
-                    }
-                    if (game != null && options.ShowGameState)
-                        reader ??= new GamePresenceReader(game.Pid, game.StartedUtc, WakePresence);
                     if (!enabled || applicationId != options.ApplicationId)
                     {
                         if (client?.IsInitialized == true) client.ClearPresence();
@@ -97,7 +91,7 @@ public sealed partial class MainForm
                         }
                         if (!client.IsInitialized) client.Initialize();
 
-                        var snapshot = MakePresence(options, game, reader?.Current, gameEnded);
+                        var snapshot = MakePresence(options, game, activity, gameEnded);
                         int generation = Volatile.Read(ref readyGeneration);
                         if (client.IsInitialized && generation > 0 && (snapshot != published || generation != sentGeneration))
                         {
@@ -129,7 +123,6 @@ public sealed partial class MainForm
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
         finally
         {
-            if (reader != null) await reader.DisposeAsync();
             client?.Dispose();
         }
     });
@@ -140,37 +133,37 @@ public sealed partial class MainForm
     internal sealed record PresenceSnapshot(string Details, string? State, DateTime? StartedUtc, string LargeImage, string SmallImage);
 
     internal static PresenceSnapshot? MakePresence(DiscordOptions options, MinecraftInstallation.RunningGame? game,
-        GamePresenceFrame? activity, bool gameEnded)
+        string? activity, bool gameEnded)
     {
         string image = string.IsNullOrWhiteSpace(options.LargeImage) ? "bedrockloader" : options.LargeImage;
         bool en = options.English;
         if (!options.Enabled || (game == null && gameEnded)) return null;
         if (game == null) return new(en ? "Main Menu" : "Ana Menü", en ? "Idle 🌙" : "Boşta 🌙", null, image, options.SmallImage);
-        var info = options.ShowGameState ? activity : null;
-        string? state = info?.Kind switch
-        {
-            "menu" => en ? "Main Menu" : "Ana Menü",
-            "loading" => en ? "Loading a world" : "Dünya yükleniyor",
-            "solo" => en ? "Playing solo" : "Tek başına oynuyor",
-            "local" => en ? "Hosting a world" : "Yerel dünyada",
-            "world" => en ? "In a world" : "Dünyada",
-            "server" => en ? "On a multiplayer server" : "Çok oyunculu sunucuda",
-            "realm" => en ? "On a Realm" : "Realm’de",
-            _ => null
-        };
-        var parts = new[] { state, info?.Dimension, options.LocalName };
+        string? state = options.ShowGameState ? ActivityText(activity, en) : null;
+        var parts = new[] { state, options.LocalName };
         return new(options.ShowVersion && game.Version is { } version ? $"Minecraft {version}" : "Minecraft",
             GamePresenceFrame.Text(string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p))), 128),
             options.ShowTime ? game.StartedUtc : null, image, options.SmallImage);
     }
+
+    internal static string? ActivityText(string? activity, bool english) => activity switch
+    {
+        GameActivity.Menu => english ? "In the main menu" : "Ana menüde",
+        GameActivity.World => english ? "In their own world" : "Kendi dünyasında",
+        GameActivity.Server => english ? "Playing on a server" : "Sunucuda oynuyor",
+        GameActivity.Realm => english ? "Playing on a Realm" : "Realm’de oynuyor",
+        GameActivity.Friend => english ? "In a friend’s world" : "Arkadaşının dünyasında",
+        GameActivity.Lan => english ? "In a world on the local network" : "Yerel ağdaki bir dünyada",
+        _ => null
+    };
 
     PopupToggle[] MakeDiscordChoices(out Func<DiscordOptions> readChoices)
     {
         var options = settings.Discord ?? new DiscordOptions();
         var enabled = MakeChoice(T("Enable Rich Presence", "Rich Presence’ı etkinleştir"), options.Enabled);
         var state = MakeChoice(T("Share in-game activity", "Oyun durumunu paylaş"), options.ShowGameState);
-        state.AccessibleDescription = T("Detailed activity requires the optional activity mod.",
-            "Ayrıntılı oyun durumu için isteğe bağlı etkinlik modu gerekir.");
+        state.AccessibleDescription = T("Shows whether you are in the menu, your own world, a server or a Realm. Names and addresses are never shared.",
+            "Menüde, kendi dünyanda, sunucuda veya Realm’de olduğunu gösterir. Adlar ve adresler paylaşılmaz.");
         var version = MakeChoice(T("Share Minecraft version", "Minecraft sürümünü paylaş"), options.ShowVersion);
         var time = MakeChoice(T("Share elapsed time", "Oyun süresini paylaş"), options.ShowTime);
         StyleChoiceRow(enabled, "discord");
@@ -191,12 +184,9 @@ public sealed partial class MainForm
     void ConfigureDiscordPresence()
     {
         var choices = MakeDiscordChoices(out var readChoices);
-        var native = MakeButton(T("Manage native activity mod", "Native etkinlik modunu yönet"), () => { }, 260, "discord");
-        native.Height = 42;
         using var dialog = MakeChoiceDialog("Discord Rich Presence",
-            T("A compatible activity mod can share more detail.", "Uyumlu bir etkinlik modu oyundan daha fazla ayrıntı paylaşabilir."),
-            choices, T("Save", "Kaydet"), headingIcon: "discord", extra: native);
-        native.Click += (_,_) => ConfigureNativeActivity(dialog);
+            T("Choose what your friends see. World, server and Realm names are never shared.", "Arkadaşlarının ne göreceğini seç. Dünya, sunucu ve Realm adları paylaşılmaz."),
+            choices, T("Save", "Kaydet"), headingIcon: "discord");
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         settings.Discord = readChoices();
         SaveSettings();

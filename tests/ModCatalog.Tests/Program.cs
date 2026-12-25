@@ -15,7 +15,8 @@ void Reject(Action<JsonNode> mutate, string name)
     try { ModCatalog.Parse(root.ToJsonString()); } catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or ArgumentException) { Check(true, name); return; }
     throw new Exception("Expected rejection: " + name);
 }
-Check(mods.Count == 2, "two published mods parsed");
+Check(mods.Count == 3, "three published mods parsed");
+Check(mods[2] is { Name: "4DSkins", Developer: "Light", MinimumVersion: "26.70+", FileName: "4dskin.dll", Variants.Count: 0 } && mods[2].Discord?.Host == "discord.gg", "a mod without versions is read from its catalog entry");
 Check(mods[1].Variants.Count == 3 && mods[1].DefaultVariant == "26.20+", "MinecraftForFree exposes three versions with 26.20+ as default");
 var older = ModCatalog.SelectVariant(mods[1], "1.21.130+");
 Check(older.FileName == "MinecraftForFree.dll" && older.Download.AbsolutePath.Contains("1.21.130+") && older.Size == 55296, "older selection uses its own DLL while retaining one installation filename");
@@ -26,11 +27,20 @@ var versionList = reordered["mods"]![1]!["variants"]!.AsArray();
 var reverse = versionList.Reverse().Select(v => v!.DeepClone()).ToArray(); versionList.Clear(); foreach (var variant in reverse) versionList.Add(variant);
 var reorderedMod = ModCatalog.Parse(reordered.ToJsonString())[1];
 Check(reorderedMod.DefaultVariant == "26.20+" && ModCatalog.SelectVariant(reorderedMod, reorderedMod.DefaultVariant).Download == mods[1].Download, "default remains 26.20+ when version list order changes");
-Check(mods[0].MinimumVersion == "26.60+" && mods[1].MinimumVersion == "26.20+", "minimum versions remain separate from descriptions");
+Check(mods[0].MinimumVersion == "26.70+" && mods[1].MinimumVersion == "26.20+", "minimum versions remain separate from descriptions");
 Check(mods[0].Developer == "QYCottage" && mods[1].Developer == "Kokluk", "developer names are separate from optional source links");
 Check(mods[0].Discord?.AbsoluteUri == "https://discord.gg/gBaFaMQ", "ForceCloseOreUI source credit preserved");
 Check(mods[0].Source?.AbsoluteUri == "https://github.com/QYCottage/ForceCloseOreUI", "ForceCloseOreUI original GitHub source preserved");
 Check(mods[1].Discord == null && mods[1].Credit.Contains("Kokluk"), "Kokluk mod has its own author and no unrelated Discord link");
+var only = new CatalogHandler(json);
+using (var listing = new HttpClient(only))
+{
+    var fetched = await ModCatalog.FetchAsync(listing, CancellationToken.None);
+    Check(fetched.Select(mod => mod.Name).SequenceEqual(mods.Select(mod => mod.Name)) && only.Asked.Count == 1 && only.Asked[0].Contains("contents/catalog.json"), "the list needs nothing but catalog.json");
+    only.Refuse = true; only.Asked.Clear();
+    Check((await ModCatalog.FetchAsync(listing, CancellationToken.None)).Count == 3 && only.Asked.All(address => address.Contains("catalog.json")), "a refused API falls back to the same file");
+}
+var single = mods[0] with { Variants = [], DefaultVariant = "" };
 Reject(r => r["schemaVersion"] = 2, "unsupported catalog version rejected");
 Reject(r => r["mods"]![0]!["fileName"] = "../evil.dll", "path traversal rejected");
 Reject(r => r["mods"]![0]!["fileName"] = "program.exe", "non-DLL file name rejected");
@@ -52,7 +62,14 @@ try
     Check(File.ReadAllBytes(path).SequenceEqual(fixture), "original DLL downloaded byte-for-byte without execution");
     try { await ModCatalog.DownloadAsync(http, mods[0], path, CancellationToken.None); throw new Exception("Expected existing destination rejection"); }
     catch (IOException) { Check(File.ReadAllBytes(path).SequenceEqual(fixture), "existing destination is never overwritten or deleted"); }
+    Check(ModCatalog.Identify(mods[0], path) == "26.70+" && ModCatalog.Identify(single, path) == "26.70+" && ModCatalog.Identify(mods[1], path) == null, "an installed file is recognised by its content");
     File.Delete(path);
+    long reported = 0;
+    await ModCatalog.DownloadAsync(http, single, path, CancellationToken.None, bytes => reported = bytes);
+    Check(reported == fixture.Length && File.ReadAllBytes(path).SequenceEqual(fixture), "a mod without versions is verified and reports progress");
+    File.Delete(path);
+    try { await ModCatalog.DownloadAsync(http, single with { Sha256 = "" }, path, CancellationToken.None); throw new Exception("Expected missing checksum rejection"); }
+    catch (InvalidDataException) { Check(!File.Exists(path), "a file without any checksum is never downloaded"); }
     try { await ModCatalog.DownloadAsync(http, mods[0] with { Sha256 = new string('0', 64) }, path, CancellationToken.None); throw new Exception("Expected hash rejection"); }
     catch (InvalidDataException) { Check(!File.Exists(path), "tampered hash rejected and incomplete file removed"); }
     using var truncated = new HttpClient(new FixtureHandler(fixture[..^1]));
@@ -73,7 +90,7 @@ if (args.Length == 3 && args[2] == "--live")
     http.DefaultRequestHeaders.UserAgent.ParseAdd("BedrockLoader-Catalog-Verification/1.0");
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
     var live = await ModCatalog.FetchAsync(http, timeout.Token);
-    Check(live.Count == 2 && live[0].Source == mods[0].Source && live[1].Credit == mods[1].Credit && live[0].Developer == mods[0].Developer && live[1].Developer == mods[1].Developer && live[0].Download == mods[0].Download && live[1].Download == mods[1].Download && live[1].Variants.Count == 3 && live[1].DefaultVariant == "26.20+", "live public catalog includes correct sources, folders and default version");
+    Check(live.Count >= 2 && live[0].Source == mods[0].Source && live[1].Credit == mods[1].Credit && live[0].Developer == mods[0].Developer && live[1].Developer == mods[1].Developer && live[0].Download == mods[0].Download && live[1].Download == mods[1].Download && live[1].Variants.Count == 3 && live[1].DefaultVariant == "26.20+", "live public catalog includes correct sources, folders and default version");
     foreach (var mod in live)
     {
         var versionsToTest = mod.Variants.Count == 0 ? new[] { mod } : mod.Variants.Select(v => ModCatalog.SelectVariant(mod, v.Version)).ToArray();
@@ -89,6 +106,18 @@ if (args.Length == 3 && args[2] == "--live")
     }
 }
 Console.WriteLine($"{checks} catalog checks passed. No DLL was executed; user mod folders were not changed.");
+
+sealed class CatalogHandler(string catalog) : HttpMessageHandler
+{
+    internal readonly List<string> Asked = [];
+    internal bool Refuse;
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        Asked.Add(request.RequestUri!.AbsoluteUri);
+        bool refused = Refuse && request.RequestUri.Host == "api.github.com";
+        return Task.FromResult(new HttpResponseMessage(refused ? HttpStatusCode.Forbidden : HttpStatusCode.OK) { Content = new StringContent(refused ? "" : catalog) });
+    }
+}
 
 sealed class FixtureHandler(byte[] bytes) : HttpMessageHandler
 {

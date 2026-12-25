@@ -26,6 +26,26 @@ Assert(!CurseForgeApi.IsCdn(new Uri("https://forgecdn.net.evil.example/file")), 
 Assert(!CurseForgeApi.IsCdn(new Uri("http://edge.forgecdn.net/file")), "HTTP CDN rejected");
 Assert(!CurseForgeApi.IsCdn(new Uri("https://name:secret@edge.forgecdn.net/file")), "userinfo rejected");
 Assert(!CurseForgeApi.IsPackFile("example.mcworld"), "world extension excluded");
+using (var mod = JsonDocument.Parse("""
+    {"downloadCount":1234567.0,"dateModified":"2026-12-01T10:00:00Z","categories":[{"name":"Realistic"}],
+     "screenshots":[{"title":"One","url":"https://media.forgecdn.net/a.png","thumbnailUrl":"https://media.forgecdn.net/a-small.png"},{"title":"Bad","url":"javascript:alert(1)"}],
+     "galleryItems":[{"title":"Again","url":"https://media.forgecdn.net/a.png"},{"title":"Two","url":"https://media.forgecdn.net/b.png"}],
+     "videos":[{"title":"Trailer","url":"https://www.youtube.com/watch?v=abcdefghijk"}]}
+    """))
+{
+    var details = CurseForgeApi.ParseDetails(mod.RootElement, "<p>Hello <b>world</b></p><script>alert(1)</script><a href=\"/projects/x\">x</a><iframe src=\"https://www.youtube.com/embed/abcdefghijk\"></iframe>");
+    Assert(details.Images.Count == 2 && details.Videos.Count == 1, "detail page keeps every photo once and lists videos");
+    Assert(details.Images[0].Thumbnail.AbsolutePath == "/a-small.png" && details.Images[1].Thumbnail == details.Images[1].Full, "photo thumbnails fall back to the full photo");
+    var pack = Parse(Catalog(6929), 6929).Packs.Single() with { Name = "<img src=x onerror=1>" };
+    string html = CurseForgeApi.BuildPage(pack, details, new("#000", "#111", "#fff", "#aaa", "#0f8", false), new("tr", "indirme", "Güncelleme", "Fotoğraflar", "Videolar", "Açıklama", "Kapat"));
+    Assert(html.Contains("<p>Hello <b>world</b></p>") && html.Contains("1.234.567 indirme"), "detail page shows the description and downloads");
+    Assert(!html.Contains("<script") && !html.Contains("<iframe") && !html.Contains("<img src=x"), "detail page drops scripts and frames and escapes names");
+    Assert(html.Contains("href=\"https://www.curseforge.com/projects/x\"") && html.Contains("i.ytimg.com/vi/abcdefghijk"), "site links and embedded videos are resolved");
+}
+using (var empty = JsonDocument.Parse("{}"))
+    Assert(CurseForgeApi.ParseDetails(empty.RootElement, "") is { Images.Count: 0, Updated: null }, "projects without photos are accepted");
+Assert(CurseForgeApi.ResolveLink("https://www.curseforge.com/linkout?remoteUrl=https%253a%252f%252fexample.com%252fa")?.AbsoluteUri == "https://example.com/a", "outgoing links are unwrapped");
+Assert(CurseForgeApi.ResolveLink("https://www.curseforge.com/linkout?remoteUrl=file%253a%252f%252f%252fc%253a%252fx") == null && CurseForgeApi.ResolveLink("ms-settings:about") == null, "only web links may be opened");
 CurseFile? FileChoice(string name = "example.mcpack", string url = "https://edge.forgecdn.net/files/example.mcpack", long size = 1024, string? hash = null)
 {
     using var json = JsonDocument.Parse(JsonSerializer.Serialize(new { data = new[] { new { fileName = name, isAvailable = true, fileLength = size, downloadUrl = url, fileDate = "2026-10-28T00:00:00Z", hashes = new[] { new { algo = 1, value = hash ?? new string('a', 40) } } } } }));
@@ -69,6 +89,29 @@ using (var http = new HttpClient(handler))
     Assert((await CurseForgeApi.SearchAsync(http, "fixture-key", maps.ClassId, "", 0, default)).Packs.Count == 1, "Bedrock map appears in search results");
 }
 
+using (var handler = new FakeHandler(request =>
+{
+    string query = request.RequestUri!.Query;
+    if (request.RequestUri.AbsolutePath.EndsWith("/categories", StringComparison.Ordinal))
+    {
+        bool java = query.Contains("gameId=432");
+        Assert(query.Contains(java ? "classId=6552" : "classId=4984"), "categories are requested for one class");
+        return Reply(Encoding.UTF8.GetBytes(java
+            ? """{"data":[{"id":6553,"classId":6552,"name":"Realistic"},{"id":6552,"isClass":true,"name":"Shaders"}]}"""
+            : """{"data":[{"id":4984,"isClass":true,"name":"Addons"},{"id":31,"classId":4984,"name":"Survival"},{"id":32,"classId":6929,"name":"Other class"},{"id":33,"classId":4984,"name":""}]}"""), "application/json");
+    }
+    Assert(query.Contains("categoryId=31") && query.Contains($"pageSize={CurseForgeApi.PageSize}"), "a chosen category filters the page");
+    return Reply(Encoding.UTF8.GetBytes(Catalog(4984)), "application/json");
+}))
+using (var http = new HttpClient(handler))
+{
+    Assert((await CurseForgeApi.CategoriesAsync(http, "fixture-key", CurseForgeApi.Behaviors, default)).SequenceEqual([(31, "Survival")]), "add-on categories exclude other classes and empty names");
+    Assert((await CurseForgeApi.CategoriesAsync(http, "fixture-key", CurseForgeApi.Shaders, default, shaders: true)).SequenceEqual([(6553, "Realistic")]), "shader categories come from the Java catalog");
+    Assert((await CurseForgeApi.SearchAsync(http, "fixture-key", CurseForgeApi.Behaviors, "", 0, default, filter: 31)).Packs.Count == 1, "category results parsed");
+    await Reject(() => CurseForgeApi.SearchAsync(http, "fixture-key", CurseForgeApi.Behaviors, "", CurseForgeApi.LastResult, default), "pages past the API limit are rejected");
+    Assert(CurseForgeApi.PageSize % 3 == 0, "a page fills whole rows of three cards");
+}
+
 byte[] Archive(string type, string path = "manifest.json")
 {
     using var memory = new MemoryStream();
@@ -92,6 +135,23 @@ try
     Assert(File.ReadAllBytes(output).SequenceEqual(valid), "verified archive downloaded unchanged");
     await Reject(() => CurseForgeApi.DownloadAsync(http, file, output, default), "existing file is not overwritten");
     Assert(File.ReadAllBytes(output).SequenceEqual(valid), "existing file preserved");
+    byte[] worldBytes;
+    using (var memory = new MemoryStream())
+    {
+        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, true))
+            foreach (string name in new[] { "level.dat", "levelname.txt", "db/CURRENT" })
+                using (var entry = zip.CreateEntry(name).Open()) entry.Write(new byte[16]);
+        worldBytes = memory.ToArray();
+    }
+    var worldFile = new CurseFile("world.mcworld", new Uri("https://edge.forgecdn.net/files/world.mcworld"), worldBytes.Length, Convert.ToHexString(SHA1.HashData(worldBytes)));
+    using var worldHandler = new FakeHandler(_ => Reply(worldBytes, "application/octet-stream"));
+    using var worldHttp = new HttpClient(worldHandler);
+    string worldPath = Path.Combine(root, "world.mcworld");
+    await Reject(() => CurseForgeApi.DownloadAsync(worldHttp, worldFile, worldPath, default), "plain world fails the pack check");
+    Assert(!File.Exists(worldPath), "rejected world cleaned up");
+    await CurseForgeApi.DownloadAsync(worldHttp, worldFile, worldPath, default, validateBedrockPack: false);
+    Assert(File.ReadAllBytes(worldPath).SequenceEqual(worldBytes), "plain world downloaded when the pack check is off");
+    await Reject(() => CurseForgeApi.DownloadAsync(worldHttp, worldFile with { Sha1 = new string('0', 40) }, Path.Combine(root, "bad.mcworld"), default, validateBedrockPack: false), "world hash still verified");
     string bad = Path.Combine(root, "bad.mcpack");
     await Reject(() => CurseForgeApi.DownloadAsync(http, file with { Sha1 = new string('0', 40) }, bad, default), "hash mismatch rejected");
     Assert(!File.Exists(bad), "failed download cleaned up");

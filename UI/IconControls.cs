@@ -30,8 +30,8 @@ public sealed partial class MainForm
             base.OnPaint(e);
             var g = e.Graphics; var iconState = g.Save();
             ApplyContentMotion(g);
-            float size = Symbol == "trash" ? Math.Min(Width, Height) * .52f : 22 + (float)HoverAmount;
-            float center = Text.Length == 0 ? Width / 2f : Width - 21;
+            float size = Symbol == "trash" ? Math.Min(Width, Height) * .52f : S(22) + (float)HoverAmount;
+            float center = Text.Length == 0 ? Width / 2f : Width - S(21);
             if (spin != 0)
             {
                 g.TranslateTransform(center, Height / 2f);
@@ -45,52 +45,10 @@ public sealed partial class MainForm
             g.Restore(iconState);
             if (ShowUpdateBadge)
             {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using var badge = new SolidBrush(Color.FromArgb(220, 48, 60)); g.FillEllipse(badge, 0, 0, 16, 16);
+                using var badge = new SolidBrush(Color.FromArgb(196, 48, 48)); g.FillRectangle(badge, 0, 0, S(16), S(16));
                 using var font = LauncherFont.Create(8, FontStyle.Bold);
-                TextRenderer.DrawText(g, "1", font, new Rectangle(0, 0, 16, 16), Color.White,
+                TextRenderer.DrawText(g, "1", font, new Rectangle(0, 0, S(16), S(16)), Color.White,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-            }
-        }
-    }
-
-    sealed class NavIconButton : AnimatedRoundButton
-    {
-        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public string IconKey { get; set; } = "Home";
-        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public bool IsActive { get; set; }
-        protected override void OnClick(EventArgs e)
-        {
-            BeginPulse(new Point(Width / 2, Height / 2));
-            base.OnClick(e);
-        }
-        Color iconColor = Color.LightGray, paintedIcon = Color.LightGray;
-        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public Color IconColor
-        {
-            get => iconColor;
-            set { iconColor = value; if (!IsHandleCreated) paintedIcon = value; else Animate(); }
-        }
-        protected override bool AdvanceExtraMotion(double factor)
-        {
-            paintedIcon = Blend(paintedIcon, iconColor, factor);
-            return paintedIcon.ToArgb() != iconColor.ToArgb();
-        }
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            var state = e.Graphics.Save(); ApplyContentMotion(e.Graphics);
-            float size = 23 + (float)HoverAmount;
-            var bounds = new RectangleF(9, (Height - size) / 2, size, size);
-            ApplyIconMotion(e.Graphics, bounds);
-            SoftIcons.Draw(e.Graphics, IconKey, bounds, paintedIcon, IsActive);
-            e.Graphics.Restore(state);
-            if (LauncherAppearance.IsFluent && IsActive)
-            {
-                using var indicator = new SolidBrush(paintedIcon);
-                using var path = RoundedPath(new Rectangle(1, (Height - 16) / 2, 3, 16), 1);
-                e.Graphics.FillPath(indicator, path);
             }
         }
     }
@@ -107,7 +65,7 @@ public sealed partial class MainForm
             this.owner = owner;
             this.symbol = symbol;
             Location = new Point(1, 1);
-            Size = new Size(26, 26);
+            Size = new Size(S(26), S(26));
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             timer.Tick += (_, _) =>
             {
@@ -148,15 +106,9 @@ public sealed partial class MainForm
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.Clear(BackColor);
-            int width = Math.Min(Math.Max(0, Width - Padding.Right), TextRenderer.MeasureText(Text, Font).Width + 44);
-            if (width < 42 || Height < 10) return;
-            int height = Math.Min(32, Height);
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pill = SoftIcons.Round(0, (Height - height) / 2f, width, height, height / 2f);
-            using var fill = new SolidBrush(MixColors(BackColor, IconColor, .12));
-            e.Graphics.FillPath(fill, pill);
-            SoftIcons.Draw(e.Graphics, "status", new RectangleF(9, (Height - 17) / 2f, 17, 17), IconColor, true);
-            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(33, 0, width - 41, Height), ForeColor,
+            if (Width < S(60) || Height < S(10)) return;
+            SoftIcons.Draw(e.Graphics, "status", new RectangleF(S(18), (Height - S(15)) / 2f, S(15), S(15)), IconColor, true);
+            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(S(40), 0, Width - S(52), Height), ForeColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
     }
