@@ -8,6 +8,8 @@
 
 **[Download the latest release](https://github.com/kokluk/Bedrockloader/releases/latest)** · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/kokluk/Bedrockloader/issues/new)
 
+Prefer the old interface? [Download v0.18.4](https://github.com/kokluk/BedrockLoader/releases/tag/v0.18.4)
+
 [Türkçe](README.md) | **English**
 
 <img src="docs/screenshots/play-en.png" alt="BedrockLoader home screen">
@@ -69,6 +71,10 @@ You need Windows 10 or 11 (x64). You must own Minecraft to play it.
 ```powershell
 Get-FileHash .\BedrockLoader-Setup-*-x64.exe -Algorithm SHA256
 ```
+
+### Going back to the old interface
+
+The interface changed completely in v0.19. If you prefer the old look, the previous version, **[v0.18.4](https://github.com/kokluk/BedrockLoader/releases/tag/v0.18.4)**, stays available. It does not have the new features and fixes of v0.19. If you are offered a new version, do not install it if you want to keep the old interface.
 
 ## Using mods
 

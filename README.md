@@ -8,6 +8,8 @@
 
 **[Son sürümü indir](https://github.com/kokluk/Bedrockloader/releases/latest)** · [Değişiklik geçmişi](CHANGELOG.md) · [Hata bildir](https://github.com/kokluk/Bedrockloader/issues/new)
 
+Eski arayüzü mü istiyorsun? [v0.18.4'ü indir](https://github.com/kokluk/BedrockLoader/releases/tag/v0.18.4)
+
 **Türkçe** | [English](README.en.md)
 
 <img src="docs/screenshots/play-tr.png" alt="BedrockLoader ana ekranı">
@@ -69,6 +71,10 @@ Windows 10 veya 11 (x64) gerekir. Oyunu oynamak için Minecraft’a sahip olmal�
 ```powershell
 Get-FileHash .\BedrockLoader-Setup-*-x64.exe -Algorithm SHA256
 ```
+
+### Eski arayüze dönmek
+
+Arayüz v0.19 ile baştan değişti. Eski görünümü tercih edersen önceki sürüm olan **[v0.18.4](https://github.com/kokluk/BedrockLoader/releases/tag/v0.18.4)** indirilebilir durumda kalıyor. Bu sürümde v0.19 ile gelen yenilikler ve düzeltmeler yoktur. Yeni sürüm önerisi görürsen eski arayüzde kalmak için güncellemeyi kurma.
 
 ## Mod kullanmak
 
